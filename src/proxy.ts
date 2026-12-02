@@ -8,7 +8,9 @@ const encodedKey = new TextEncoder().encode(process.env.AUTH_SECRET);
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (publicPaths.some((p) => pathname.startsWith(p))) {
+  // The public loader must be fetchable by a customer's website without a dashboard session.
+  // Match only the exact asset path; other dashboard routes remain protected.
+  if (pathname === "/widget.js" || publicPaths.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
 
