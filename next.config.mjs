@@ -33,7 +33,14 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The public loader is intentionally embedded on customer sites.
+      // The final matching header overrides the dashboard's strict default.
+      { source: "/widget.js", headers: [
+        { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+      ] },
+    ];
   },
 };
 
