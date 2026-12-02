@@ -227,7 +227,7 @@ export function AnalyticsDashboard() {
           )}
           <div className={styles.panelFooter}>
             <span>{report ? `Updated ${formatDate(report.generatedAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} UTC` : "Source: website widget"}</span>
-            <span>{windowDays === 7 ? "Daily bars" : "Seven-day grouped bars"}</span>
+            <span>{windowDays === 7 ? "Daily bars" : "Grouped by up to seven days"}</span>
           </div>
         </section>
 
