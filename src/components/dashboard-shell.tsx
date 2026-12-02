@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getWorkspace } from "@/lib/auth/workspace";
+import { getSqlExecutor } from "@/lib/db/neon";
 import { Icon } from "./dashboard-primitives";
 import { LogoutButton } from "./logout-button";
 import { SidebarCollapseToggle } from "./sidebar-collapse-toggle";
+import { BrandMark } from "./brand-mark";
 export { Icon, PageEyebrow, SectionHeading } from "./dashboard-primitives";
 export type { IconName } from "./dashboard-primitives";
 
-type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget";
+type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "settings";
 
 const primaryNavigation = [
   { key: "overview", label: "Overview", href: "/", icon: "overview" },
@@ -32,6 +34,7 @@ const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
   testlab: { section: "Validate", page: "Test Lab" },
   apikeys: { section: "Settings", page: "API Keys" },
   widget: { section: "Deploy", page: "Chat Widget" },
+  settings: { section: "Workspace", page: "Settings" },
 };
 
 function NavigationGroups({ active }: { active: NavigationKey }) {
@@ -97,10 +100,31 @@ function environmentLabel(value: string | undefined) {
   }
 }
 
+async function currentMembership(userId: string, workspaceId: string): Promise<{ name: string; role: "owner" | "admin" | "member" | null } | null> {
+  try {
+    const rows = await getSqlExecutor().query(
+      "SELECT m.role, w.name FROM chatbot_workspace_members m JOIN chatbot_workspaces w ON w.id = m.workspace_id WHERE m.user_id = $1 AND m.workspace_id = $2 LIMIT 1",
+      [userId, workspaceId],
+    );
+    const membership = rows[0] as { role?: unknown; name?: unknown } | undefined;
+    if (!membership || typeof membership.name !== "string" || !membership.name.trim()) return null;
+    const role = membership.role;
+    return {
+      name: membership.name,
+      role: role === "owner" || role === "admin" || role === "member" ? role : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function DashboardShell({ active, children }: { active: NavigationKey; children: ReactNode }) {
   const page = pageLabels[active];
-  const { workspace, role } = await getWorkspace();
-  const initials = workspaceInitials(workspace.name);
+  const { userId, workspaceId } = await getWorkspace();
+  const membership = await currentMembership(userId, workspaceId);
+  const workspaceName = membership?.name ?? "Workspace";
+  const role = membership?.role ?? null;
+  const initials = workspaceInitials(workspaceName);
   const currentEnvironment = environmentLabel(process.env.CHATBOT_DEPLOYMENT_ENVIRONMENT);
 
   return (
@@ -108,20 +132,20 @@ export async function DashboardShell({ active, children }: { active: NavigationK
       <aside className="sidebar" aria-label="Primary navigation">
         <div className="sidebarHeader">
           <Link className="sidebarBrand" href="/" aria-label="Aureum AI Platform home" title="Aureum AI Platform home">
-            <span className="brandMonogram" aria-hidden="true">A</span>
+            <BrandMark />
             <span className="brandWordmark"><strong>Aureum</strong><small>AI Control Center</small></span>
           </Link>
           <SidebarCollapseToggle />
         </div>
-        <div className="workspaceIdentity" title={workspace.name}>
+        <div className="workspaceIdentity" title={workspaceName}>
           <span aria-hidden="true">{initials}</span>
-          <div><strong>{workspace.name}</strong><small>{currentEnvironment} workspace</small></div>
+          <div><strong>{workspaceName}</strong><small>{currentEnvironment} workspace</small></div>
         </div>
         <nav className="sidebarNav" id="desktop-sidebar-nav">
           <NavigationGroups active={active} />
         </nav>
         <div className="sidebarBottom">
-          <Link aria-label="Settings" className="sidebarLink sidebarUtility" href="/settings/api-keys" title="Settings">
+          <Link aria-label="Settings" aria-current={active === "settings" ? "page" : undefined} className={`sidebarLink sidebarUtility${active === "settings" ? " sidebarLinkActive" : ""}`} href="/settings" title="Settings">
             <Icon name="settings" /><span className="navLabel">Settings</span>
           </Link>
           <LogoutButton />
@@ -133,14 +157,14 @@ export async function DashboardShell({ active, children }: { active: NavigationK
             <summary className="mobileMenuTrigger"><Icon name="menu" /><span>Menu</span></summary>
             <div className="mobileNavigationPanel">
               <div className="mobileNavigationHeader">
-                <span className="brandMonogram" aria-hidden="true">A</span>
-                <div><strong>Aureum AI</strong><small>{workspace.name}</small></div>
+                <BrandMark />
+                <div><strong>Aureum AI</strong><small>{workspaceName}</small></div>
               </div>
               <nav aria-label="Mobile navigation" className="mobileNavigationLinks">
                 <NavigationGroups active={active} />
               </nav>
               <div className="mobileNavigationFooter">
-                <Link aria-label="Settings" className="sidebarLink sidebarUtility" href="/settings/api-keys">
+                <Link aria-label="Settings" aria-current={active === "settings" ? "page" : undefined} className={`sidebarLink sidebarUtility${active === "settings" ? " sidebarLinkActive" : ""}`} href="/settings">
                   <Icon name="settings" /><span className="navLabel">Settings</span>
                 </Link>
                 <LogoutButton />
@@ -150,7 +174,7 @@ export async function DashboardShell({ active, children }: { active: NavigationK
           <div className="breadcrumbs" aria-label="Breadcrumb"><span>{page.section}</span><span aria-hidden="true">/</span><strong>{page.page}</strong></div>
           <div className="topbarUtilities">
             <span className="environmentPill"><span aria-hidden="true" />{currentEnvironment}</span>
-            <div className="profileBadge" aria-label={`${workspace.name} ${roleLabel(role)}`}><span>{initials}</span><div><strong>{workspace.name}</strong><small>{roleLabel(role)}</small></div></div>
+            <div className="profileBadge" aria-label={role ? `${workspaceName} ${roleLabel(role)}` : workspaceName}><span>{initials}</span><div><strong>{workspaceName}</strong>{role && <small>{roleLabel(role)}</small>}</div></div>
           </div>
         </header>
         {children}

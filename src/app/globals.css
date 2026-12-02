@@ -164,6 +164,13 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
   flex-shrink: 0;
 }
 
+.brandMark {
+  position: relative;
+  overflow: hidden;
+}
+.brandMarkImage { border-radius: inherit; object-fit: cover; opacity: 0; }
+.brandMarkImageLoaded { opacity: 1; }
+
 .brandWordmark {
   display: flex;
   flex-direction: column;
@@ -269,6 +276,7 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
 .sidebarUtility {
   color: rgba(255,255,255,0.58) !important;
 }
+.sidebarUtility.sidebarLinkActive { color: #f3df9d !important; }
 
 /* ── Main content area ── */
 .dashboardMain {
