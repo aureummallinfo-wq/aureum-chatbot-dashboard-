@@ -31,4 +31,42 @@ describe("widget embed key route", () => {
     const response = await GET();
     expect(response.status).toBe(401);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    ex¶»§q«^
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects revoked membership before issuing a public key", async () => {
+    query.mockResolvedValueOnce([]);
+    const response = await GET();
+    expect(response.status).toBe(403);
+    expect(ensureWorkspacePublicKey).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("WHERE user_id = $1 AND workspace_id = $2"),
+      ["user-1", "workspace-1"],
+    );
+  });
+
+  it("returns the current workspace key with canonical script URL, not request origin", async () => {
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      publicKey: "pk_public",
+      scriptUrl: "https://aureum-chatbot-dashboard.vercel.app/widget.js?key=pk_public",
+    });
+    expect(ensureWorkspacePublicKey).toHaveBeenCalledWith("workspace-1");
+    expect(widgetScriptUrl).toHaveBeenCalledWith("pk_public");
+  });
+
+  it("does not leak internal failures or keys", async () => {
+    vi.mocked(ensureWorkspacePublicKey).mockRejectedValueOnce(new Error("private DB secret"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await GET();
+      expect(response.status).toBe(503);
+      expect(JSON.stringify(await response.json())).not.toContain("private DB secret");
+      expect(log).toHaveBeenCalledWith("widget_embed_key_unavailable", { error: "Error" });
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
