@@ -18,7 +18,8 @@ const categoryLabels: Record<string, string> = {
 };
 
 export default async function KnowledgePage() {
-  const { workspaceId } = await getWorkspace();
+  const { workspaceId, role } = await getWorkspace();
+  const canManage = role === "owner" || role === "admin";
   let documents: KnowledgeDocument[] | null = null;
   try {
     documents = await listDocuments(workspaceId);
@@ -47,11 +48,11 @@ export default async function KnowledgePage() {
           <div>
             <PageEyebrow>AI Studio / Knowledge</PageEyebrow>
             <h1>Knowledge library</h1>
-            <p>Upload source documents, track processing, and keep the facts used in chatbot replies current.</p>
+            <p>{canManage ? "Upload source documents, track processing, and keep the facts used in chatbot replies current." : "Review the source documents used in chatbot replies."}</p>
           </div>
           <div className={styles.heroActions}>
             <Link className="button buttonSecondary" href="/studio">AI Studio</Link>
-            <a className="button buttonPrimary" href="#upload">Add document</a>
+            {canManage && <a className="button buttonPrimary" href="#upload">Add document</a>}
           </div>
         </header>
 
@@ -87,7 +88,7 @@ export default async function KnowledgePage() {
         )}
         {failed > 0 && (
           <div className={styles.notice} role="status">
-            {failed} document{failed === 1 ? "" : "s"} could not be processed. Remove failed entries and upload a corrected file.
+            {failed} document{failed === 1 ? "" : "s"} could not be processed. {canManage ? "Remove failed entries and upload a corrected file." : "Ask a workspace owner or admin to replace failed entries."}
           </div>
         )}
 
@@ -96,11 +97,11 @@ export default async function KnowledgePage() {
             <div className={styles.panelHeader}>
               <div>
                 <h2 id="upload-heading">Documents</h2>
-                <p>Add a file to this workspace and manage the stored library below.</p>
+                <p>{canManage ? "Add a file to this workspace and manage the stored library below." : "Search and review this workspace’s documents. Owners and admins manage uploads."}</p>
               </div>
               <span className="statusBadge statusNeutral"><span />Workspace scoped</span>
             </div>
-            <KnowledgeUpload />
+            <KnowledgeUpload canManage={canManage} />
           </section>
 
           <aside className={styles.aside} aria-label="Knowledge details">

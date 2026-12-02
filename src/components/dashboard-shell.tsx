@@ -9,7 +9,7 @@ import { BrandMark } from "./brand-mark";
 export { Icon, PageEyebrow, SectionHeading } from "./dashboard-primitives";
 export type { IconName } from "./dashboard-primitives";
 
-type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "settings";
+type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "settings" | "team";
 
 const primaryNavigation = [
   { key: "overview", label: "Overview", href: "/", icon: "overview" },
@@ -23,6 +23,7 @@ const lifecycleNavigation = [
   { key: "analytics", label: "Analytics", icon: "analytics", href: "/analytics" },
   { key: "apikeys", label: "API Keys", icon: "key", href: "/settings/api-keys" },
   { key: "widget", label: "Widget", icon: "globe", href: "/settings/widget" },
+  { key: "team", label: "Team", icon: "users", href: "/settings/team" },
 ] as const;
 
 const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
@@ -35,6 +36,7 @@ const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
   apikeys: { section: "Settings", page: "API Keys" },
   widget: { section: "Deploy", page: "Chat Widget" },
   settings: { section: "Workspace", page: "Settings" },
+  team: { section: "Settings", page: "Team" },
 };
 
 function NavigationGroups({ active }: { active: NavigationKey }) {

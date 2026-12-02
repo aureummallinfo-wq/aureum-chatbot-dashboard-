@@ -36,9 +36,10 @@ export async function findUserByEmail(
 ): Promise<AuthUser | undefined> {
   const db = getSqlExecutor();
   const rows = (await db.query(
-    "SELECT id, name, email, password_hash, role, workspace_id, created_at FROM chatbot_users WHERE email = $1 LIMIT 1",
+    "SELECT id, name, email, password_hash, role, workspace_id, created_at FROM chatbot_users WHERE LOWER(email) = LOWER($1) LIMIT 2",
     [email],
   )) as AuthUser[];
+  if (rows.length > 1) throw new Error("Ambiguous email identity.");
   return rows[0];
 }
 
@@ -120,8 +121,42 @@ export async function getWorkspaceById(
 export async function getUserWorkspaceId(userId: string): Promise<string | undefined> {
   const db = getSqlExecutor();
   const rows = (await db.query(
-    "SELECT workspace_id FROM chatbot_workspace_members WHERE user_id = $1 LIMIT 1",
+    "SELECT workspace_id FROM chatbot_workspace_members WHERE user_id = $1 ORDER BY created_at ASC, workspace_id ASC LIMIT 1",
     [userId],
   )) as { workspace_id: string }[];
   return rows[0]?.workspace_id;
+}
+
+export type CurrentWorkspaceMembership = {
+  workspaceId: string;
+  workspaceName: string;
+  role: WorkspaceMember["role"];
+  workspace: Workspace;
+};
+
+export async function getCurrentWorkspaceMembership(
+  userId: string,
+  workspaceId: string,
+): Promise<CurrentWorkspaceMembership | null> {
+  const rows = (await getSqlExecutor().query(
+    `SELECT w.id, w.name, w.slug, w.created_at, member.role
+     FROM chatbot_workspace_members AS member
+     JOIN chatbot_workspaces AS w ON w.id = member.workspace_id
+     WHERE member.user_id = $1 AND member.workspace_id = $2
+     LIMIT 1`,
+    [userId, workspaceId],
+  )) as Array<Workspace & { role: WorkspaceMember["role"] }>;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    workspaceId: row.id,
+    workspaceName: row.name,
+    role: row.role,
+    workspace: {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      created_at: row.created_at,
+    },
+  };
 }

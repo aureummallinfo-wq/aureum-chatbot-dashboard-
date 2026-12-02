@@ -45,7 +45,7 @@ function dateLabel(value: string) {
     : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
 }
 
-export function KnowledgeUpload() {
+export function KnowledgeUpload({ canManage }: { canManage: boolean }) {
   const router = useRouter();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +83,7 @@ export function KnowledgeUpload() {
   }, [fetchDocuments]);
 
   async function uploadFile(file: File) {
-    if (uploading) return;
+    if (!canManage || uploading) return;
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!allowedExtensions.has(extension)) {
       setError("Use a .md, .txt, .pdf, or .docx file.");
@@ -119,6 +119,7 @@ export function KnowledgeUpload() {
   }
 
   async function handleDelete(document: Document) {
+    if (!canManage) return;
     if (!window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return;
     setDeletingId(document.id);
     setError(null);
@@ -152,6 +153,7 @@ export function KnowledgeUpload() {
 
   return (
     <div>
+      {canManage ? <>
       <div
         className={`${styles.dropzone}${dragOver ? ` ${styles.dropzoneActive}` : ""}`}
         onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
@@ -190,6 +192,7 @@ export function KnowledgeUpload() {
         </div>
         <p className={styles.help}>The file is added to this workspace. Review its status before relying on it in answers.</p>
       </div>
+      </> : <div className={styles.readOnlyNotice} role="status">You can search and review documents. Workspace owners and admins manage uploads and removal.</div>}
 
       {error && <div className={`${styles.feedback} ${styles.feedbackError}`} role="alert">{error}</div>}
       {success && <div className={`${styles.feedback} ${styles.feedbackSuccess}`} role="status">{success}</div>}
@@ -226,7 +229,7 @@ export function KnowledgeUpload() {
       ) : documents.length === 0 ? (
         <div className={styles.emptyState}>
           <strong>{error ? "Could not load documents" : "No documents yet"}</strong>
-          {error ? "Check the connection and try again." : "Upload a source file to make its facts available to the chatbot."}
+          {error ? "Check the connection and try again." : canManage ? "Upload a source file to make its facts available to the chatbot." : "An owner or admin can add source files for this workspace."}
           {error && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
         </div>
       ) : visibleDocuments.length === 0 ? (
@@ -249,9 +252,9 @@ export function KnowledgeUpload() {
                   <span>{dateLabel(document.created_at)}</span>
                 </div>
               </div>
-              <button type="button" className={styles.deleteButton} disabled={deletingId === document.id} onClick={() => void handleDelete(document)} aria-label={`Delete ${document.title}`}>
+              {canManage && <button type="button" className={styles.deleteButton} disabled={deletingId === document.id} onClick={() => void handleDelete(document)} aria-label={`Delete ${document.title}`}>
                 {deletingId === document.id ? "Deleting…" : "Delete"}
-              </button>
+              </button>}
             </li>
           ))}
         </ul>
