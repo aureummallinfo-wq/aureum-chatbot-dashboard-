@@ -148,7 +148,7 @@ export default async function StudioPage() {
               <div className={styles.sectionHeading}>
                 <div>
                   <span className={styles.eyebrow}>Library activity</span>
-                  <h2 id="recent-heading">Recent documents</h2>
+                  <h2 id="recent-heading">Newest documents</h2>
                 </div>
                 <Link className={styles.textLink} href="/studio/knowledge">View library <Icon name="arrow" size={14} /></Link>
               </div>
@@ -221,7 +221,7 @@ export default async function StudioPage() {
               <div className={styles.availabilityRow}>
                 <span className={styles.availabilityIcon}><Icon name="agent" size={18} /></span>
                 <div><strong>Agents</strong><small>Production agent deployment is not active.</small></div>
-                <StatusPill label="Preview" />
+                <StatusPill label="Fixture only" />
               </div>
               <Link className={styles.bottomLink} href="/studio/agents">View agent controls <Icon name="arrow" size={14} /></Link>
             </section>
