@@ -17,4 +17,3 @@ export async function GET() {
     return teamJson({ error: "Team is temporarily unavailable." }, 503);
   }
 }
-
