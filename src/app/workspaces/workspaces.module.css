@@ -1,0 +1,36 @@
+.page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #f5f6f8; color: #101828; }
+.topBar { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: min(900px, 100%); margin: 0 auto; padding: 24px 25px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand span { display: flex; flex-direction: column; line-height: 1.2; }
+.brand strong { font-size: .94rem; }
+.brand small { color: #667085; font-size: .69rem; }
+.signIn { color: #745917; font-size: .76rem; font-weight: 680; text-decoration: underline; text-underline-offset: 3px; text-align: right; }
+.panel { width: min(700px, calc(100% - 40px)); margin: auto; padding: 34px; border: 1px solid #e1e5eb; border-radius: 17px; background: white; box-shadow: 0 22px 65px rgba(16,24,40,.08), 0 2px 7px rgba(16,24,40,.04); }
+.eyebrow { color: #916e23; font-size: .7rem; font-weight: 740; letter-spacing: .13em; }
+.panel h1 { margin: 8px 0 5px; font-size: clamp(1.8rem, 4vw, 2.55rem); line-height: 1.14; letter-spacing: -.05em; }
+.intro { max-width: 500px; color: #667085; font-size: .84rem; line-height: 1.55; }
+.list { margin-top: 24px; border: 1px solid #e4e7ec; border-radius: 11px; overflow: hidden; }
+.workspace { display: flex; align-items: center; gap: 12px; min-height: 77px; min-width: 0; padding: 12px 15px; }
+.workspace + .workspace { border-top: 1px solid #f2f4f7; }
+.avatar { display: grid; place-items: center; width: 39px; height: 39px; flex: 0 0 39px; border-radius: 10px; background: linear-gradient(140deg, #e2c878, #b58d35); color: #172033; font-size: .85rem; font-weight: 780; }
+.identity { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.identity strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .85rem; }
+.identity span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #667085; font-size: .7rem; }
+.active { border: 1px solid #c7e9da; border-radius: 999px; padding: 4px 8px; background: #f0faf4; color: #087754; font-size: .67rem; font-weight: 680; }
+.primaryButton, .secondaryButton { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; border-radius: 8px; padding: 8px 13px; font: inherit; font-size: .74rem; line-height: 1.2; font-weight: 680; }
+.primaryButton { border: 1px solid #0b1220; background: #0b1220; color: #fff; }
+.primaryButton:hover:not(:disabled) { background: #172033; }
+.secondaryButton { border: 1px solid #d4d9e1; background: white; color: #344054; }
+.secondaryButton:hover:not(:disabled) { background: #f8fafc; }
+.primaryButton:focus-visible, .secondaryButton:focus-visible, .signIn:focus-visible, .brand:focus-visible { outline: 3px solid rgba(200,169,81,.55); outline-offset: 2px; }
+.state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 180px; margin-top: 24px; border: 1px dashed #e4e7ec; border-radius: 11px; padding: 20px; text-align: center; color: #667085; font-size: .8rem; }
+.state strong { color: #101828; font-size: .88rem; }
+.state p { max-width: 390px; font-size: .77rem; }
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+.error { margin-top: 15px; padding: 11px; border: 1px solid #f6cbc5; border-radius: 8px; background: #fff4f1; color: #a52b1d; font-size: .76rem; }
+.spinner { width: 20px; height: 20px; border: 2px solid #e4e7ec; border-top-color: #a78029; border-radius: 50%; animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.footer { width: min(900px, 100%); margin: 0 auto; padding: 17px 25px 24px; border-top: 1px solid #e4e7ec; color: #98a2b3; font-size: .7rem; }
+@media (max-width: 580px) { .topBar { padding: 18px 18px; } .signIn { max-width: 105px; line-height: 1.35; } .panel { width: calc(100% - 24px); padding: 21px; } .workspace { flex-wrap: wrap; } .workspace .primaryButton { margin-left: 51px; } .footer { padding: 16px 18px; } }
+@media (max-width: 360px) { .panel { padding: 17px; } .workspace { padding: 11px; gap: 8px; } .workspace .primaryButton { margin-left: 47px; } .active { order: 4; margin-left: 47px; } }
