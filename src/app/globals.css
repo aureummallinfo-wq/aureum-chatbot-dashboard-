@@ -94,6 +94,7 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100dvh;
+  transition: grid-template-columns 180ms ease;
 }
 
 /* ── Sidebar ── */
@@ -110,6 +111,33 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
   padding: 1.25rem 0.875rem;
   z-index: 100;
   overflow-y: auto;
+  transition: width 180ms ease, padding 180ms ease;
+}
+
+.sidebarHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+}
+.sidebarHeader .sidebarBrand { min-width: 0; margin-bottom: 0; padding-right: 0; }
+.sidebarCollapseToggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 9px;
+  background: rgba(255,255,255,0.04);
+  color: rgba(255,255,255,0.7);
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+.sidebarCollapseToggle:hover {
+  background: rgba(255,255,255,0.1);
+  border-color: rgba(200,169,81,0.4);
+  color: #fff;
 }
 
 .sidebarBrand {
@@ -797,9 +825,35 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
   .overviewMetricGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (min-width: 1101px) {
+  .dashboardShell.sidebarCollapsed { --sidebar-width: 88px; }
+  .dashboardShell.sidebarCollapsed .sidebar { padding-inline: 0.75rem; }
+  .dashboardShell.sidebarCollapsed .sidebarHeader { flex-direction: column; align-items: center; gap: 0.35rem; }
+  .dashboardShell.sidebarCollapsed .sidebarBrand { justify-content: center; padding-inline: 0; }
+  .dashboardShell.sidebarCollapsed .brandWordmark,
+  .dashboardShell.sidebarCollapsed .workspaceIdentity > div { display: none; }
+  .dashboardShell.sidebarCollapsed .workspaceIdentity { justify-content: center; margin-inline: 0; padding-inline: 0.5rem; }
+  .dashboardShell.sidebarCollapsed .navGroupLabel,
+  .dashboardShell.sidebarCollapsed .sidebar .navLabel {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+  .dashboardShell.sidebarCollapsed .sidebarLink { justify-content: center; min-height: 46px; padding-inline: 0.5rem; }
+  .dashboardShell.sidebarCollapsed .sidebarBottom { align-items: stretch; }
+}
+
 @media (max-width: 1100px) {
   :root { --sidebar-width: 88px; }
   .sidebar { padding-inline: 0.75rem; }
+  .sidebarHeader { justify-content: center; }
+  .sidebarCollapseToggle { display: none; }
   .sidebarBrand { justify-content: center; padding-inline: 0; }
   .brandWordmark, .workspaceIdentity > div { display: none; }
   .workspaceIdentity { justify-content: center; margin-inline: 0; padding-inline: 0.5rem; }
@@ -1030,3 +1084,7 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
 .fileFormatCard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 1rem; text-align: center; }
 .fileFormatCard strong { display: block; font-size: 0.875rem; color: var(--ink); margin-bottom: 0.25rem; }
 .fileFormatCard span { font-size: 0.75rem; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboardShell, .sidebar { transition: none; }
+}

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { getWorkspace } from "@/lib/auth/workspace";
 import { Icon } from "./dashboard-primitives";
 import { LogoutButton } from "./logout-button";
+import { SidebarCollapseToggle } from "./sidebar-collapse-toggle";
 export { Icon, PageEyebrow, SectionHeading } from "./dashboard-primitives";
 export type { IconName } from "./dashboard-primitives";
 
@@ -105,15 +106,18 @@ export async function DashboardShell({ active, children }: { active: NavigationK
   return (
     <div className="dashboardShell">
       <aside className="sidebar" aria-label="Primary navigation">
-        <Link className="sidebarBrand" href="/" aria-label="Aureum AI Platform home">
-          <span className="brandMonogram" aria-hidden="true">A</span>
-          <span className="brandWordmark"><strong>Aureum</strong><small>AI Control Center</small></span>
-        </Link>
+        <div className="sidebarHeader">
+          <Link className="sidebarBrand" href="/" aria-label="Aureum AI Platform home" title="Aureum AI Platform home">
+            <span className="brandMonogram" aria-hidden="true">A</span>
+            <span className="brandWordmark"><strong>Aureum</strong><small>AI Control Center</small></span>
+          </Link>
+          <SidebarCollapseToggle />
+        </div>
         <div className="workspaceIdentity" title={workspace.name}>
           <span aria-hidden="true">{initials}</span>
           <div><strong>{workspace.name}</strong><small>{currentEnvironment} workspace</small></div>
         </div>
-        <nav className="sidebarNav">
+        <nav className="sidebarNav" id="desktop-sidebar-nav">
           <NavigationGroups active={active} />
         </nav>
         <div className="sidebarBottom">
