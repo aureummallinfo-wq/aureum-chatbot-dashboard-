@@ -102,7 +102,7 @@ export async function getIntegrationStatus(options: Dependencies = {}): Promise<
     name: "Dify knowledge",
     category: "ai",
     state: !difyEnabled ? "disabled" : knowledgeConfigured ? "configured" : "needs_setup",
-    active: difyEnabled,
+    active: difyEnabled && (has(environment.DIFY_KNOWLEDGE_API_KEY) || has(environment.DIFY_AUREUM_DATASET_ID)),
     detail: !difyEnabled ? "Knowledge sync is inactive while Dify is disabled."
       : knowledgeConfigured ? "Dataset credentials are present; sync is not live-tested here."
         : "Optional dataset sync needs its API key and dataset ID.",
