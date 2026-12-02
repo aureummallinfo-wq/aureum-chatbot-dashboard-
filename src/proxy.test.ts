@@ -27,6 +27,7 @@ describe("dashboard proxy public asset boundary", () => {
       "/brand/aureum-mark-512.webp.bak",
       "/brand/aureum-mark-4096.webp/extra",
       "/brand/other.webp",
+      "/invite-extra",
       "/settings",
       "/settings/widget",
     ]) {
@@ -34,6 +35,14 @@ describe("dashboard proxy public asset boundary", () => {
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe("https://dashboard.example/login");
     }
+  });
+
+  it("allows an invite link without a dashboard cookie and blocks referrer leakage", async () => {
+    const response = await proxy(request("/invite/aui_sample"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("keeps public widget API requests available without a dashboard cookie", async () => {
