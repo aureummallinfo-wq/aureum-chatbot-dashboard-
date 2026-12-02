@@ -7,12 +7,12 @@ export default function ConversationsPage() {
   return (
     <DashboardShell active="conversations">
       <main id="main-content" className="pageContent" tabIndex={-1}>
-        <section className="pageHero studioPageHero conversationHero" style={{ marginBottom: "24px" }}>
+        <section className="pageHero studioPageHero conversationHero">
           <div className="pageHeroCopy">
             <PageEyebrow>Conversations</PageEyebrow>
-            <h1>Every prospect conversation in one place.</h1>
+            <h1>Conversation inbox</h1>
             <p>
-              See active chats, message history, and visitor activity at a glance.
+              Review website conversations, visitor activity, and AI replies from one workspace.
             </p>
           </div>
         </section>
