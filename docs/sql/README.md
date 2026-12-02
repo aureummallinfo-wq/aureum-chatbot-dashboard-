@@ -50,6 +50,12 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 - SHA-256: `81FB2CBA9B640420E31CF02A4B9C2258F3AEE4C15A9E6B71341E1655C454E666`
 - Scope: authentication tables (chatbot_workspaces, chatbot_users, chatbot_workspace_members), widget configuration columns and conversation/message tables, knowledge base documents and chunks, and schema version 8.
 
+## Migration 0009
+
+- File: `0009-workspace-team-invitations.sql`
+- SHA-256: `37C41F2508DA924C476941DBD6B7141B825952264657CED506E378B93DE75A6E`
+- Scope: one-time hashed workspace invitation links, expiration, acceptance and revocation lifecycle, and schema version 9. Reapply `runtime-role-template.sql` to grant invitation DML and membership deletion to the runtime role.
+
 ## Staging application
 
 Run from an authorized environment with `psql` installed:
@@ -63,6 +69,7 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0005-ai-
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0006-agent-registry-and-versions.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0007-conversation-flow-builder.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0008-auth-widget-knowledge.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0009-workspace-team-invitations.sql
 ```
 
 Before applying it:
@@ -71,5 +78,13 @@ Before applying it:
 2. Record a schema-only backup or provider restore point.
 3. Recalculate SHA-256 and compare it with the value above.
 4. Apply in staging before production.
+
+After migration 0009, the migration owner must reapply the runtime-role grants before deploying Module 9:
+
+```powershell
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -v chatbot_runtime_role=chatbot_runtime -f docs/sql/runtime-role-template.sql
+```
+
+Replace `chatbot_runtime` with the dedicated runtime role configured for this database. Verify both invitation-table DML and membership deletion grants with the runtime credential. Team invitations and removals are unavailable until this step completes.
 
 After applying all migrations, configure the identity row, apply the runtime-role template, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, and Flow Builder tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass on staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.
