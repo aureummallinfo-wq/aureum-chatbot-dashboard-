@@ -194,7 +194,7 @@ export function AnalyticsDashboard() {
       <div className={styles.contentGrid}>
         <section className={styles.trendPanel} aria-labelledby="trend-heading">
           <div className={styles.panelHeader}>
-            <div><span className={styles.eyebrow}>Activity</span><h2 id="trend-heading">Conversation trend</h2><p>{report ? `${formatDate(report.window.from)}–${formatDate(report.window.to)} · ${report.window.days} UTC days` : "New conversations in the selected window"}</p></div>
+            <div><span className={styles.eyebrow}>Activity</span><h2 id="trend-heading">Conversation trend</h2><p>{report ? `${formatDate(report.window.from)}–${formatDate(report.window.to)} · ${report.window.days} UTC calendar days (today partial)` : "New conversations in the selected window"}</p></div>
             <span className={styles.chartLegend}><span /> Conversations started</span>
           </div>
           {loading ? (
@@ -232,20 +232,20 @@ export function AnalyticsDashboard() {
         </section>
 
         <section className={styles.funnelPanel} aria-labelledby="funnel-heading">
-          <div className={styles.panelHeader}><div><span className={styles.eyebrow}>Engagement</span><h2 id="funnel-heading">Conversation journey</h2><p>Unique website conversations in this window.</p></div></div>
-          {loading ? <div className={styles.panelState} role="status"><span className={styles.loader} /> Loading journey…</div>
-            : !report ? <div className={styles.panelState}>Journey unavailable while data is disconnected.</div>
+          <div className={styles.panelHeader}><div><span className={styles.eyebrow}>Engagement</span><h2 id="funnel-heading">Conversation cohorts</h2><p>Independent views of website conversations started in this window.</p></div></div>
+          {loading ? <div className={styles.panelState} role="status"><span className={styles.loader} /> Loading cohorts…</div>
+            : !report ? <div className={styles.panelState}>Cohorts unavailable while data is disconnected.</div>
               : (
-                <ol className={styles.funnelList}>
+                <ul className={styles.funnelList}>
                   {[
-                    { label: "Started", value: summary?.conversationsStarted ?? 0, note: "Widget session created" },
-                    { label: "Engaged", value: summary?.engagedStarted ?? 0, note: "Visitor sent a message" },
-                    { label: "Answered", value: summary?.answeredStarted ?? 0, note: "AI reply recorded" },
-                  ].map((step, index) => {
+                    { label: "Started", value: summary?.conversationsStarted ?? 0, note: "Widget session created", icon: "conversation" as const },
+                    { label: "With visitor message", value: summary?.engagedStarted ?? 0, note: "At least one visitor message", icon: "users" as const },
+                    { label: "With AI reply", value: summary?.answeredStarted ?? 0, note: "At least one assistant reply", icon: "agent" as const },
+                  ].map((step) => {
                     const ratio = summary?.conversationsStarted ? Math.round((step.value / summary.conversationsStarted) * 100) : null;
                     return (
                       <li key={step.label}>
-                        <span className={styles.stageNumber}>{String(index + 1).padStart(2, "0")}</span>
+                        <span className={styles.stageNumber}><Icon name={step.icon} size={16} /></span>
                         <div className={styles.stageBody}>
                           <div><strong>{step.label}</strong><span>{step.note}</span><b>{number.format(step.value)}</b></div>
                           <div className={styles.stageTrack}><span style={{ width: `${ratio ?? 0}%` }} /></div>
@@ -254,9 +254,9 @@ export function AnalyticsDashboard() {
                       </li>
                     );
                   })}
-                </ol>
+                </ul>
               )}
-          <div className={styles.funnelFooter}>Lead registration and CRM delivery are unavailable in this widget report.</div>
+          <div className={styles.funnelFooter}>Shares are relative to conversations started; cohorts can overlap. Lead and CRM outcomes are unavailable.</div>
         </section>
       </div>
 
