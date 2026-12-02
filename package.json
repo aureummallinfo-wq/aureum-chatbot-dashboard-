@@ -1,0 +1,58 @@
+{
+  "name": "aureum-chatbot-multi-level-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:layout": "node scripts/responsive-layout-audit.mjs http://127.0.0.1:3000/ 1440 900 && node scripts/responsive-layout-audit.mjs http://127.0.0.1:3000/ 390 844",
+    "test:multilingual": "vitest run src/lib/evaluation/multilingual.test.ts",
+    "test:release": "vitest run src/lib/http/request-guard.test.ts src/lib/release/environment.test.ts src/lib/release/readiness.test.ts src/lib/release/security-accessibility.test.ts",
+    "test:operations": "vitest run src/lib/operations/monitor.test.ts src/lib/operations/observer.test.ts",
+    "test:platform": "vitest run src/lib/db/identity.test.ts src/lib/db/neon-boundary.test.ts src/lib/platform/topology.test.ts src/lib/release/environment.test.ts src/lib/release/readiness.test.ts",
+    "test:studio": "vitest run src/lib/studio/auth.test.ts src/lib/studio/service.test.ts src/lib/studio/governance.test.ts",
+    "test:dify": "vitest run src/lib/dify/config.test.ts src/lib/dify/client.test.ts src/lib/dify/status.test.ts src/lib/dify/grounded-model.test.ts",
+    "test:knowledge": "vitest run src/lib/knowledge/release.test.ts src/lib/knowledge/insights.test.ts src/lib/retrieval/index.test.ts src/lib/evaluation/multilingual.test.ts",
+    "test:conversations": "vitest run src/lib/conversations/service.test.ts src/lib/conversations/neon-store.test.ts src/lib/conversations/workspace.test.ts",
+    "test:voice": "vitest run src/lib/voice/config.test.ts src/lib/voice/readiness.test.ts",
+    "test:analytics": "vitest run src/lib/analytics/service.test.ts src/lib/analytics/neon-store.test.ts src/lib/analytics/workspace.test.ts",
+    "test:tools": "vitest run src/lib/tools/registry.test.ts src/lib/tools/orchestrator.test.ts src/lib/tools/workspace.test.ts",
+    "test:qa": "vitest run src/lib/qa/runner.test.ts src/lib/qa/workspace.test.ts",
+    "test:performance": "node --experimental-loader ./scripts/typescript-loader.mjs scripts/performance-gate.mjs",
+    "test:reliability": "vitest run src/lib/reliability/reliability.test.ts src/lib/operations/monitor.test.ts src/lib/crm/worker.test.ts",
+    "test:agents": "vitest run src/lib/agents/service.test.ts src/lib/agents/governance.test.ts",
+    "test:agents:local": "node --experimental-loader ./scripts/typescript-loader.mjs scripts/agent-registry-gate.mjs",
+    "test:flows": "vitest run src/lib/flows/compiler.test.ts src/lib/flows/runtime.test.ts src/lib/flows/governance.test.ts",
+    "test:flows:local": "node --experimental-loader ./scripts/typescript-loader.mjs scripts/flow-builder-gate.mjs",
+    "db:configure": "node scripts/configure-chatbot-database.mjs --confirm-dedicated-chatbot-database",
+    "db:verify": "node scripts/verify-chatbot-database.mjs",
+    "studio:bootstrap": "node scripts/bootstrap-studio-admin.mjs --confirm-first-studio-admin",
+    "test:staging": "node scripts/staging-smoke.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.19",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

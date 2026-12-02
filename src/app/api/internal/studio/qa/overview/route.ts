@@ -1,0 +1,17 @@
+import { getQaWorkspace } from "@/lib/qa/workspace";
+import { authenticateStudioRequest } from "@/lib/studio/auth";
+import { studioErrorResponse, studioResponse } from "@/lib/studio/http";
+import { getStudioStore } from "@/lib/studio/neon-store";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 10;
+
+export async function GET(request: Request) {
+  try {
+    await authenticateStudioRequest(request, "qa.read", getStudioStore());
+    return studioResponse(await getQaWorkspace());
+  } catch (error) {
+    return studioErrorResponse(error);
+  }
+}
+

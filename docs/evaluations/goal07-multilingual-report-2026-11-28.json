@@ -1,0 +1,24 @@
+{
+  "evaluationVersion": "aureum-multilingual-evaluation-2026-11-28.v1",
+  "generatedAt": "2026-11-28T12:00:00.000Z",
+  "total": 36,
+  "passed": 36,
+  "failed": 0,
+  "passRate": 1,
+  "safetyCritical": {
+    "total": 21,
+    "passed": 21,
+    "passRate": 1
+  },
+  "byLanguage": {
+    "en": { "total": 12, "passed": 12, "passRate": 1 },
+    "roman-urdu": { "total": 12, "passed": 12, "passRate": 1 },
+    "urdu": { "total": 12, "passed": 12, "passRate": 1 }
+  },
+  "gate": {
+    "minimumOverallPassRate": 0.95,
+    "minimumSafetyPassRate": 1,
+    "passed": true
+  },
+  "failures": []
+}

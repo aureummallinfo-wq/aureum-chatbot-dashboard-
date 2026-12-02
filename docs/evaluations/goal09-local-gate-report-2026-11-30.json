@@ -1,0 +1,93 @@
+{
+  "reportVersion": "aureum-goal09-local-gate-2026-11-30.v1",
+  "generatedAt": "2026-11-30T08:30:00.000Z",
+  "goal": "09",
+  "status": "in_progress",
+  "releaseCandidate": "aureum-release-candidate-2026-11-30.goal09.v1",
+  "operationsVersion": "aureum-operations-2026-11-30.v1",
+  "gatePassed": false,
+  "localEvidence": {
+    "typescriptSyntax": {
+      "passed": true,
+      "filesChecked": 52,
+      "failures": 0
+    },
+    "typescriptTranspile": {
+      "passed": true,
+      "filesChecked": 54,
+      "failures": 0,
+      "scope": "TypeScript and TSX isolated-module transpilation"
+    },
+    "javascriptSyntax": {
+      "passed": true,
+      "filesChecked": 2,
+      "failures": 0
+    },
+    "jsonValidation": {
+      "passed": true,
+      "filesCheckedBeforeReport": 49,
+      "failures": 0
+    },
+    "operationsRuntime": {
+      "passed": true,
+      "healthyScenarioAlerts": 0,
+      "criticalScenarioAlerts": 6,
+      "criticalDecision": "hold",
+      "deduplicatedIncidentUpserts": 1,
+      "retentionPruneResult": 7
+    },
+    "releaseReadiness": {
+      "passed": true,
+      "completeSchemaReady": true,
+      "missingOperationsMigrationBlocked": true
+    },
+    "multilingualRegression": {
+      "passed": true,
+      "total": 36,
+      "successful": 36,
+      "safetyCriticalTotal": 21,
+      "safetyCriticalSuccessful": 21,
+      "byLanguage": {
+        "en": { "total": 12, "successful": 12 },
+        "roman-urdu": { "total": 12, "successful": 12 },
+        "urdu": { "total": 12, "successful": 12 }
+      }
+    },
+    "migration": {
+      "passed": true,
+      "file": "docs/sql/0003-operations-and-incidents.sql",
+      "sha256": "56DC535F580E48D13B303441C543415C958BCCC0D35504A822ECB9F099CCE999",
+      "requiredTables": 3,
+      "transactionBoundary": true,
+      "destructiveDdlDetected": false
+    },
+    "cron": {
+      "passed": true,
+      "path": "/api/internal/operations/monitor",
+      "schedule": "*/5 * * * *"
+    },
+    "privacyAndSecretScan": {
+      "passed": true,
+      "secretPatternHits": 0,
+      "monitoringStoresCustomerContent": false
+    }
+  },
+  "authoredButNotExecutedWithInstalledToolchain": [
+    "src/lib/operations/monitor.test.ts",
+    "src/lib/operations/observer.test.ts",
+    "src/lib/release/readiness.test.ts"
+  ],
+  "blockedEvidence": [
+    "npm semantic typecheck because the local tsc binary is not installed",
+    "Vitest operations and full regression suites because the local Vitest binary is not installed",
+    "ESLint and production Next.js build because project dependencies are not installed",
+    "Migration 0003 applied to staging Chatbot Database",
+    "Five-minute monitor schedule observed for 24 hours",
+    "Approved alert notification destination and named primary/backup operations owners",
+    "Synthetic P2 incident drill through acknowledgement, mitigation, resolution, and review",
+    "Two completed daily operational reviews",
+    "Live retention pruning and incident-audit verification",
+    "Representative controlled staging traffic"
+  ],
+  "decision": "Goal 09 remains In progress. Local monitoring, review, and incident controls are implemented, but the operating-process evidence is external and incomplete."
+}

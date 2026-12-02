@@ -1,0 +1,109 @@
+{
+  "reportVersion": "aureum-goal10-local-gate-2026-11-30.v1",
+  "generatedAt": "2026-11-30T08:55:00.000Z",
+  "goal": "10",
+  "status": "in_progress",
+  "releaseCandidate": "aureum-release-candidate-2026-11-30.goal10.v1",
+  "topologyVersion": "aureum-central-topology-2026-11-30.v1",
+  "databaseSchemaVersion": 4,
+  "gatePassed": false,
+  "localEvidence": {
+    "typescriptSyntax": {
+      "passed": true,
+      "filesChecked": 58,
+      "failures": 0
+    },
+    "typescriptTranspile": {
+      "passed": true,
+      "filesChecked": 60,
+      "failures": 0,
+      "scope": "TypeScript and TSX isolated-module transpilation"
+    },
+    "javascriptSyntax": {
+      "passed": true,
+      "filesChecked": 4,
+      "failures": 0
+    },
+    "environmentBoundary": {
+      "passed": true,
+      "validCentralConfigurationAccepted": true,
+      "directCrmDatabaseCredentialRejected": true,
+      "databaseNameMismatchRejected": true,
+      "serverDatabaseEnvironmentMismatchRejected": true
+    },
+    "databaseIdentity": {
+      "passed": true,
+      "expectedInstanceAccepted": true,
+      "wrongInstanceBlocked": true,
+      "wrongRuntimeRoleBlocked": true,
+      "purpose": "chatbot",
+      "schemaVersion": 4
+    },
+    "centralTopology": {
+      "passed": true,
+      "serverRole": "central_api_and_control_plane",
+      "databasePurpose": "chatbot",
+      "crmDirectDatabaseAccess": false,
+      "crmBoundary": "signed_https_outbox"
+    },
+    "releaseReadiness": {
+      "passed": true,
+      "ready": true,
+      "databaseCode": "database_boundary_and_schema_ready",
+      "topologyCode": "central_topology_ready"
+    },
+    "operationsRegression": {
+      "passed": true,
+      "alerts": 0,
+      "decision": "proceed"
+    },
+    "multilingualRegression": {
+      "passed": true,
+      "total": 36,
+      "successful": 36,
+      "safetyCriticalTotal": 21,
+      "safetyCriticalSuccessful": 21,
+      "byLanguage": {
+        "en": { "total": 12, "successful": 12 },
+        "roman-urdu": { "total": 12, "successful": 12 },
+        "urdu": { "total": 12, "successful": 12 }
+      }
+    },
+    "migration": {
+      "passed": true,
+      "file": "docs/sql/0004-central-platform-identity.sql",
+      "sha256": "8D8FB92F3A0CEF8089A2AF6EE860DE685453C756CA61C1893DCB92EDD370D3CC",
+      "transactionBoundary": true,
+      "destructiveDdlDetected": false
+    },
+    "staticSecurity": {
+      "passed": true,
+      "secretPatternHits": 0,
+      "unexpectedDirectCrmDatabaseReferences": 0,
+      "outboxCronPresent": true,
+      "operationsCronPresent": true
+    }
+  },
+  "authoredButNotExecutedWithInstalledToolchain": [
+    "src/lib/db/identity.test.ts",
+    "src/lib/db/neon-boundary.test.ts",
+    "src/lib/platform/topology.test.ts",
+    "src/lib/release/environment.test.ts",
+    "src/lib/release/readiness.test.ts"
+  ],
+  "blockedEvidence": [
+    "npm semantic typecheck because the local tsc binary is not installed",
+    "Vitest platform and full regression suites because the local Vitest binary is not installed",
+    "ESLint and production Next.js build because project dependencies are not installed",
+    "Identified central-server staging project, URL, deployment ID, and region",
+    "Provisioned dedicated staging Chatbot Database distinct from CRM",
+    "Migrations 0001-0004 applied by a migration owner",
+    "Configured database instance identity and least-privilege runtime role",
+    "Read-only database verifier run against staging runtime credentials",
+    "Live protected topology and release-readiness evidence",
+    "Provider point-in-time recovery and encrypted backup evidence",
+    "Isolated restore drill with checksum, duration, validation, and reviewer",
+    "Installed-toolchain twelve-check staging smoke result"
+  ],
+  "decision": "Goal 10 remains In progress. The central server and separate Chatbot Database boundary are implemented locally, but real infrastructure and recovery evidence do not yet exist."
+}

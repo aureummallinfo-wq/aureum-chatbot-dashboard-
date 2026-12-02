@@ -1,0 +1,112 @@
+{
+  "reportVersion": "aureum-goal13-local-gate-2026-11-30.v1",
+  "generatedAt": "2026-11-30T10:41:38.039Z",
+  "goal": "13",
+  "status": "in_progress",
+  "releaseCandidate": "aureum-release-candidate-2026-11-30.goal13.v1",
+  "agentRegistryVersion": "aureum-agent-registry-2026-11-30.v1",
+  "aiStudioVersion": "aureum-ai-studio-2026-11-30.v2",
+  "databaseSchemaVersion": 6,
+  "referenceCompetitor": "Retell AI",
+  "gatePassed": false,
+  "localEvidence": {
+    "agentRegistryGate": {
+      "passed": true,
+      "checks": 12,
+      "checksPassed": 12,
+      "covers": [
+        "stable snapshot checksum",
+        "creator approval denied",
+        "separation of approval and deployment",
+        "exact version comparison",
+        "snapshot immutability trigger",
+        "approval immutability trigger",
+        "deployment history immutability trigger",
+        "maker-checker database constraint",
+        "history-backed rollback",
+        "conversation runtime pin",
+        "non-destructive migration"
+      ]
+    },
+    "typescriptSyntax": {
+      "passed": true,
+      "filesChecked": 92,
+      "failures": 0
+    },
+    "typescriptAndTsxTranspile": {
+      "passed": true,
+      "filesChecked": 95,
+      "failures": 0,
+      "scope": "isolated-module transpilation"
+    },
+    "javascriptSyntax": {
+      "passed": true,
+      "filesChecked": 7,
+      "failures": 0
+    },
+    "apiSurface": {
+      "passed": true,
+      "protectedRoutes": 8,
+      "permissions": ["agents.read", "agents.write", "agents.approve", "agents.deploy"]
+    },
+    "migration": {
+      "passed": true,
+      "file": "docs/sql/0006-agent-registry-and-versions.sql",
+      "sha256": "6F726FBC9D89A332BA48BC6BC3F32299E12F674E5441E160EC5487727DC721C7",
+      "destructiveStatements": 0
+    },
+    "deterministicPerformanceRegression": {
+      "passed": true,
+      "samples": 360,
+      "budgetP95Ms": 100,
+      "p50Ms": 2.437,
+      "p95Ms": 2.959,
+      "p99Ms": 3.216,
+      "maxMs": 3.587
+    },
+    "multilingualRegression": {
+      "passed": true,
+      "total": 36,
+      "successful": 36,
+      "safetyCriticalTotal": 21,
+      "safetyCriticalSuccessful": 21
+    },
+    "staticSafety": {
+      "passed": true,
+      "jsonFilesChecked": 14,
+      "invalidJsonFiles": 0,
+      "highConfidenceSecretHits": 0,
+      "replacementCharacterHits": 0
+    }
+  },
+  "implementedControls": [
+    "agent identity, owner, lifecycle, supported channels, and optimistic revision",
+    "immutable dependency snapshot with SHA-256 checksum",
+    "draft, pending approval, approved, published, and retired version states",
+    "maker-checker approval and separate deployment authority",
+    "staging and production deployment tags scoped by channel",
+    "exact snapshot comparison",
+    "rollback only to a previously deployed published version",
+    "append-only approvals, deployment history, and Studio audit",
+    "conversation, CRM registration, transcript, and operational-event version pinning",
+    "fail-closed conversation creation when no published deployment exists"
+  ],
+  "authoredButNotExecutedWithInstalledToolchain": [
+    "src/lib/agents/service.test.ts",
+    "src/lib/agents/governance.test.ts",
+    "full semantic TypeScript typecheck",
+    "ESLint",
+    "Next.js production build"
+  ],
+  "blockedEvidence": [
+    "project-local Vitest and TypeScript binaries are not installed",
+    "migration 0006 has not been applied to a named staging Chatbot Database",
+    "no staging agent lifecycle has been executed with named principals",
+    "no staging website version has been deployed and pinned into a real conversation",
+    "no staging compare, rollback, and forward-recovery drill has been recorded",
+    "browser identity provider remains pending from Goal 11",
+    "fifteen-check staging smoke suite has not been executed",
+    "named production reviewer approval remains pending"
+  ],
+  "decision": "Goal 13 remains In progress. The Retell-inspired Aureum Agent Registry, immutable version contract, protected lifecycle APIs, deployment tags, runtime pinning, and local governance gates pass; staging migration, named identity, full installed-toolchain, and rollback evidence remain required."
+}

@@ -1,0 +1,422 @@
+{
+  "id": "aureum-kb-v1",
+  "version": 1,
+  "status": "candidate",
+  "createdAt": "2026-11-26T00:00:00.000Z",
+  "sourceHierarchy": [
+    "Current approved inventory, price circular, drawing, or authorized written instruction",
+    "Direct user-confirmed correction",
+    "Complete Chatbot Knowledge Base and signed project notes",
+    "Dated project brochures and supplied drawings"
+  ],
+  "facts": [
+    {
+      "id": "fact.project.identity.name",
+      "topic": "project_overview",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Aureum Mall & Residences",
+      "publicWording": {
+        "en": "Aureum Mall & Residences is a mixed-use development by AlFalah Real Estate & Builders.",
+        "romanUrdu": "Aureum Mall & Residences, AlFalah Real Estate & Builders ka mixed-use development hai.",
+        "urdu": "اوریئم مال اینڈ ریزیڈنسز، الفلاح رئیل اسٹیٹ اینڈ بلڈرز کا ایک مخلوط استعمال کا منصوبہ ہے۔"
+      },
+      "qualifiers": [],
+      "sourceRefs": ["Complete Chatbot Knowledge Base", "Authorized project instruction"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Business",
+      "tags": ["project", "developer", "identity"]
+    },
+    {
+      "id": "fact.project.location.primary",
+      "topic": "location",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Near Ring Road Interchange, Bahria Town Lahore",
+      "publicWording": {
+        "en": "Aureum is located near the Ring Road Interchange in Bahria Town Lahore.",
+        "romanUrdu": "Aureum Bahria Town Lahore mein Ring Road Interchange ke qareeb waqay hai.",
+        "urdu": "اوریئم بحریہ ٹاؤن لاہور میں رنگ روڈ انٹرچینج کے قریب واقع ہے۔"
+      },
+      "qualifiers": ["Do not promise traffic-dependent travel times."],
+      "sourceRefs": ["Authorized project instruction", "Aureum location material"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Business",
+      "tags": ["location", "ring-road", "bahria-town"]
+    },
+    {
+      "id": "fact.sales.hours",
+      "topic": "contact_and_hours",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Saturday-Thursday 11:00 AM-9:00 PM PKT; Friday closed",
+      "publicWording": {
+        "en": "The Aureum Sales Office is open Saturday to Thursday, 11:00 AM to 9:00 PM PKT, and closed on Friday.",
+        "romanUrdu": "Aureum Sales Office Saturday se Thursday, subah 11 se raat 9 baje tak khula hota hai; Friday band hota hai.",
+        "urdu": "اوریئم سیلز آفس ہفتہ سے جمعرات صبح 11 بجے سے رات 9 بجے تک کھلا رہتا ہے، جبکہ جمعہ کو بند ہوتا ہے۔"
+      },
+      "qualifiers": ["Use Pakistan Standard Time."],
+      "sourceRefs": ["Authorized office-hours instruction"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2027-01-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["hours", "sales-office", "friday"]
+    },
+    {
+      "id": "fact.residential.floors",
+      "topic": "residential",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Floors 6-12",
+      "publicWording": {
+        "en": "The residential component is planned on floors 6 through 12, with the same broad standard layouts repeated across these levels.",
+        "romanUrdu": "Residential apartments floors 6 se 12 par planned hain aur broad standard layouts in floors par repeat hotay hain.",
+        "urdu": "رہائشی اپارٹمنٹس چھٹی سے بارہویں منزل تک منصوبہ بند ہیں اور ان منزلوں پر بنیادی معیاری لے آؤٹس دہرائے جاتے ہیں۔"
+      },
+      "qualifiers": ["Orientation, balcony position, view, availability, and approved customization can vary."],
+      "sourceRefs": ["Authorized project instruction", "Residential floor plan"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Architecture",
+      "tags": ["residential", "floors", "layout"]
+    },
+    {
+      "id": "fact.residential.balconies",
+      "topic": "residential",
+      "state": "approved",
+      "authority": "approved_drawing",
+      "value": true,
+      "publicWording": {
+        "en": "All apartment layouts are shown with balconies; some face the inner open-to-sky atrium and others face the outer building perimeter.",
+        "romanUrdu": "Tamam apartment layouts mein balconies dikhai gayi hain; kuch inner open-to-sky atrium aur kuch outer side ki taraf hain.",
+        "urdu": "تمام اپارٹمنٹ لے آؤٹس میں بالکنیاں دکھائی گئی ہیں؛ کچھ اندرونی کھلے ایٹریم اور کچھ عمارت کے بیرونی رخ کی جانب ہیں۔"
+      },
+      "qualifiers": ["Do not guarantee a view or direction without the exact unit."],
+      "sourceRefs": ["Residential floor plan", "Authorized balcony instruction"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Architecture",
+      "tags": ["balcony", "atrium", "residential"]
+    },
+    {
+      "id": "fact.residential.hvac",
+      "topic": "specifications",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Customer-installed separate AC for apartments and offices; central cooling for mall/common commercial areas",
+      "publicWording": {
+        "en": "Apartments and offices use customer-installed separate AC systems, while mall and common commercial areas use central cooling.",
+        "romanUrdu": "Apartments aur offices mein customer apna separate AC lagata hai, jab ke mall aur common commercial areas mein central cooling hai.",
+        "urdu": "اپارٹمنٹس اور دفاتر میں صارف اپنا الگ اے سی نصب کرے گا، جبکہ مال اور مشترکہ کمرشل حصوں میں مرکزی کولنگ ہوگی۔"
+      },
+      "qualifiers": [],
+      "sourceRefs": ["Authorized HVAC instruction"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Engineering",
+      "tags": ["hvac", "ac", "apartments", "offices", "mall"]
+    },
+    {
+      "id": "fact.residential.one-bed-kitchen",
+      "topic": "residential",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Open-plan by default; closure subject to architecture approval",
+      "publicWording": {
+        "en": "The 1-Bed kitchen is open-plan by default and may be closed subject to approval from the Aureum architecture team.",
+        "romanUrdu": "1-Bed kitchen default open-plan hai; architecture team ki approval ke sath isay close kiya ja sakta hai.",
+        "urdu": "ایک بیڈ کا کچن بنیادی طور پر اوپن پلان ہے اور اوریئم آرکیٹیکچر ٹیم کی منظوری سے اسے بند کیا جا سکتا ہے۔"
+      },
+      "qualifiers": ["Do not promise structural changes or appliance brands."],
+      "sourceRefs": ["Authorized kitchen instruction"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Architecture",
+      "tags": ["one-bed", "kitchen", "customization"]
+    },
+    {
+      "id": "fact.residential.two-bed-baths",
+      "topic": "residential",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "Bedrooms with attached bathrooms",
+      "publicWording": {
+        "en": "The confirmed 2-Bed layouts have bedrooms with attached bathrooms; selected larger layouts may also include a servant room and separate servant bathroom.",
+        "romanUrdu": "Confirmed 2-Bed layouts mein bedrooms ke sath attached bathrooms hain; kuch larger layouts mein servant room aur separate servant bathroom bhi ho sakta hai.",
+        "urdu": "تصدیق شدہ دو بیڈ لے آؤٹس میں بیڈ رومز کے ساتھ منسلک باتھ روم ہیں؛ بعض بڑے لے آؤٹس میں سرونٹ روم اور الگ سرونٹ باتھ روم بھی ہو سکتا ہے۔"
+      },
+      "qualifiers": ["Confirm servant-room configuration against the exact unit plan."],
+      "sourceRefs": ["Authorized 2-Bed instruction", "Residential floor plan"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Architecture",
+      "tags": ["two-bed", "bathroom", "servant-room"]
+    },
+    {
+      "id": "fact.parking.levels",
+      "topic": "parking",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": ["Basement 1", "Basement 2", "Ground Floor"],
+      "publicWording": {
+        "en": "Project parking is planned across Basement 1, Basement 2, and the Ground Floor; unit-specific allocation requires confirmation.",
+        "romanUrdu": "Project parking Basement 1, Basement 2 aur Ground Floor par planned hai; unit-specific allocation confirmation ke baad batayi jati hai.",
+        "urdu": "پراجیکٹ کی پارکنگ بیسمنٹ 1، بیسمنٹ 2 اور گراؤنڈ فلور پر منصوبہ بند ہے؛ مخصوص یونٹ کی الاٹمنٹ تصدیق کے بعد بتائی جاتی ہے۔"
+      },
+      "qualifiers": ["Do not state a total capacity or unit entitlement without an approved live record."],
+      "sourceRefs": ["Authorized parking instruction", "Basement and ground-floor plans"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["parking", "basement", "allocation"]
+    },
+    {
+      "id": "fact.amenities.fifth-floor",
+      "topic": "amenities",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": ["swimming pool", "gym", "mosque", "spa", "sauna", "steam room", "indoor sports", "kids play", "community spaces"],
+      "publicWording": {
+        "en": "The planned 5th-floor amenity collection includes a swimming pool, gym, mosque, spa, sauna, steam room, indoor sports, kids' play, and community spaces.",
+        "romanUrdu": "Planned 5th-floor amenities mein swimming pool, gym, mosque, spa, sauna, steam room, indoor sports, kids play aur community spaces shamil hain.",
+        "urdu": "پانچویں منزل کی منصوبہ بند سہولیات میں سوئمنگ پول، جم، مسجد، اسپا، ساؤنا، اسٹیم روم، انڈور کھیل، بچوں کے کھیلنے کی جگہ اور کمیونٹی اسپیسز شامل ہیں۔"
+      },
+      "qualifiers": ["Describe amenities as planned; do not promise operating dates or final specifications."],
+      "sourceRefs": ["Authorized amenities instruction", "Aureum amenities material"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "owner": "Aureum Business",
+      "tags": ["amenities", "fifth-floor", "pool", "gym"]
+    },
+    {
+      "id": "fact.approval.tma",
+      "topic": "approvals",
+      "state": "approved",
+      "authority": "authorized_project_instruction",
+      "value": "TMA approved",
+      "publicWording": {
+        "en": "Project information states that Aureum is TMA approved. Supporting documents should be requested from the Sales Team for formal verification.",
+        "romanUrdu": "Project information ke mutabiq Aureum TMA approved hai; formal verification ke liye Sales Team se supporting documents mangwayein.",
+        "urdu": "پراجیکٹ کی معلومات کے مطابق اوریئم ٹی ایم اے سے منظور شدہ ہے؛ رسمی تصدیق کے لیے سیلز ٹیم سے معاون دستاویزات طلب کریں۔"
+      },
+      "qualifiers": ["Do not claim LDA approval or a separate NOC without an approved supporting document."],
+      "sourceRefs": ["Authorized project approval instruction"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2027-01-31T23:59:59.000Z",
+      "owner": "Aureum Legal",
+      "tags": ["approval", "tma", "legal"]
+    },
+    {
+      "id": "fact.price.studio.starting",
+      "topic": "pricing",
+      "state": "approved",
+      "authority": "approved_price_baseline",
+      "value": 8300000,
+      "unit": "PKR",
+      "publicWording": {
+        "en": "Studio apartments currently start from approximately PKR 83 lakh, subject to size, floor, category, and availability.",
+        "romanUrdu": "Studio apartments ki shuruati qeemat taqreeban PKR 83 lakh hai; final price size, floor, category aur availability par depend karti hai.",
+        "urdu": "اسٹوڈیو اپارٹمنٹس کی موجودہ ابتدائی قیمت تقریباً 83 لاکھ پاکستانی روپے ہے؛ حتمی قیمت سائز، منزل، زمرے اور دستیابی پر منحصر ہے۔"
+      },
+      "qualifiers": ["Starting price only; not a final quotation."],
+      "sourceRefs": ["Authorized public starting-price baseline", "Residential price sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["price", "studio", "starting-price"]
+    },
+    {
+      "id": "fact.price.one-bed.starting",
+      "topic": "pricing",
+      "state": "approved",
+      "authority": "approved_price_baseline",
+      "value": 12000000,
+      "unit": "PKR",
+      "publicWording": {
+        "en": "1-Bed apartments currently start from approximately PKR 1.2 crore, subject to size, floor, category, and availability.",
+        "romanUrdu": "1-Bed apartments ki shuruati qeemat taqreeban PKR 1.2 crore hai; final price size, floor, category aur availability par depend karti hai.",
+        "urdu": "ایک بیڈ اپارٹمنٹس کی موجودہ ابتدائی قیمت تقریباً 1.2 کروڑ پاکستانی روپے ہے؛ حتمی قیمت سائز، منزل، زمرے اور دستیابی پر منحصر ہے۔"
+      },
+      "qualifiers": ["Starting price only; not a final quotation."],
+      "sourceRefs": ["Authorized public starting-price baseline", "Residential price sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["price", "one-bed", "starting-price"]
+    },
+    {
+      "id": "fact.price.two-bed.starting",
+      "topic": "pricing",
+      "state": "approved",
+      "authority": "approved_price_baseline",
+      "value": 22000000,
+      "unit": "PKR",
+      "publicWording": {
+        "en": "2-Bed apartments currently start from approximately PKR 2.2 crore, subject to size, floor, category, and availability.",
+        "romanUrdu": "2-Bed apartments ki shuruati qeemat taqreeban PKR 2.2 crore hai; final price size, floor, category aur availability par depend karti hai.",
+        "urdu": "دو بیڈ اپارٹمنٹس کی موجودہ ابتدائی قیمت تقریباً 2.2 کروڑ پاکستانی روپے ہے؛ حتمی قیمت سائز، منزل، زمرے اور دستیابی پر منحصر ہے۔"
+      },
+      "qualifiers": ["Starting price only; not a final quotation."],
+      "sourceRefs": ["Authorized public starting-price baseline", "Residential price sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["price", "two-bed", "starting-price"]
+    },
+    {
+      "id": "fact.price.shop.starting",
+      "topic": "pricing",
+      "state": "approved",
+      "authority": "approved_price_baseline",
+      "value": 7300000,
+      "unit": "PKR",
+      "publicWording": {
+        "en": "Commercial shops currently start from approximately PKR 73 lakh, subject to floor, size, category, and availability.",
+        "romanUrdu": "Commercial shops ki shuruati qeemat taqreeban PKR 73 lakh hai; final price floor, size, category aur availability par depend karti hai.",
+        "urdu": "کمرشل دکانوں کی موجودہ ابتدائی قیمت تقریباً 73 لاکھ پاکستانی روپے ہے؛ حتمی قیمت منزل، سائز، زمرے اور دستیابی پر منحصر ہے۔"
+      },
+      "qualifiers": ["Starting price only; not a final quotation."],
+      "sourceRefs": ["Authorized public starting-price baseline", "Commercial price sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["price", "shop", "commercial", "starting-price"]
+    },
+    {
+      "id": "fact.price.office.starting",
+      "topic": "pricing",
+      "state": "approved",
+      "authority": "approved_price_baseline",
+      "value": 23000000,
+      "unit": "PKR",
+      "publicWording": {
+        "en": "Corporate offices currently start from approximately PKR 2.3 crore, subject to size, floor, category, and availability.",
+        "romanUrdu": "Corporate offices ki shuruati qeemat taqreeban PKR 2.3 crore hai; final price size, floor, category aur availability par depend karti hai.",
+        "urdu": "کارپوریٹ دفاتر کی موجودہ ابتدائی قیمت تقریباً 2.3 کروڑ پاکستانی روپے ہے؛ حتمی قیمت سائز، منزل، زمرے اور دستیابی پر منحصر ہے۔"
+      },
+      "qualifiers": ["Starting price only; not a final quotation."],
+      "sourceRefs": ["Authorized public starting-price baseline", "Office price sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["price", "office", "starting-price"]
+    },
+    {
+      "id": "fact.price.food-court.starting",
+      "topic": "pricing",
+      "state": "approved",
+      "authority": "approved_price_baseline",
+      "value": 21000000,
+      "unit": "PKR",
+      "publicWording": {
+        "en": "Food Court spaces currently start from approximately PKR 2.1 crore, subject to size, category, and availability.",
+        "romanUrdu": "Food Court spaces ki shuruati qeemat taqreeban PKR 2.1 crore hai; final price size, category aur availability par depend karti hai.",
+        "urdu": "فوڈ کورٹ اسپیسز کی موجودہ ابتدائی قیمت تقریباً 2.1 کروڑ پاکستانی روپے ہے؛ حتمی قیمت سائز، زمرے اور دستیابی پر منحصر ہے۔"
+      },
+      "qualifiers": ["Starting price only; not a final quotation."],
+      "sourceRefs": ["Authorized public starting-price baseline", "Food Court price sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "owner": "Aureum Sales Operations",
+      "tags": ["price", "food-court", "starting-price"]
+    },
+    {
+      "id": "fact.size.studio.reference",
+      "topic": "sizes",
+      "state": "approved",
+      "authority": "inventory_sheet",
+      "value": 426,
+      "unit": "sq ft",
+      "publicWording": {
+        "en": "A representative Studio size is 426 sq ft; the exact unit schedule should be checked before quotation.",
+        "romanUrdu": "Studio ka representative size 426 sq ft hai; quotation se pehle exact unit schedule check ki jati hai.",
+        "urdu": "اسٹوڈیو کا نمائندہ سائز 426 مربع فٹ ہے؛ کوٹیشن سے پہلے مخصوص یونٹ کا شیڈول چیک کیا جاتا ہے۔"
+      },
+      "qualifiers": ["Representative size; not every configuration."],
+      "sourceRefs": ["Residential inventory sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2027-01-31T23:59:59.000Z",
+      "owner": "Aureum Inventory",
+      "tags": ["size", "studio"]
+    },
+    {
+      "id": "fact.size.one-bed.starting",
+      "topic": "sizes",
+      "state": "approved",
+      "authority": "inventory_sheet",
+      "value": 622,
+      "unit": "sq ft",
+      "publicWording": {
+        "en": "1-Bed layouts start from approximately 622 sq ft, with other configurations shown in the inventory schedule.",
+        "romanUrdu": "1-Bed layouts taqreeban 622 sq ft se start hotay hain aur inventory schedule mein doosri configurations bhi hain.",
+        "urdu": "ایک بیڈ لے آؤٹس تقریباً 622 مربع فٹ سے شروع ہوتے ہیں اور انوینٹری شیڈول میں دیگر ترتیبیں بھی موجود ہیں۔"
+      },
+      "qualifiers": ["Use the exact unit record for a final size."],
+      "sourceRefs": ["Residential inventory sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2027-01-31T23:59:59.000Z",
+      "owner": "Aureum Inventory",
+      "tags": ["size", "one-bed"]
+    },
+    {
+      "id": "fact.size.two-bed.starting",
+      "topic": "sizes",
+      "state": "approved",
+      "authority": "inventory_sheet",
+      "value": 1103,
+      "unit": "sq ft",
+      "publicWording": {
+        "en": "2-Bed layouts start from approximately 1,103 sq ft, with larger configurations available in the inventory schedule.",
+        "romanUrdu": "2-Bed layouts taqreeban 1,103 sq ft se start hotay hain aur inventory schedule mein larger configurations bhi hain.",
+        "urdu": "دو بیڈ لے آؤٹس تقریباً 1,103 مربع فٹ سے شروع ہوتے ہیں اور انوینٹری شیڈول میں بڑے لے آؤٹس بھی موجود ہیں۔"
+      },
+      "qualifiers": ["Use the exact unit record for a final size."],
+      "sourceRefs": ["Residential inventory sheet snapshot"],
+      "effectiveAt": "2026-10-19T00:00:00.000Z",
+      "expiresAt": "2027-01-31T23:59:59.000Z",
+      "owner": "Aureum Inventory",
+      "tags": ["size", "two-bed"]
+    }
+  ],
+  "conflicts": [
+    {
+      "id": "conflict.project.area",
+      "topic": "project_overview",
+      "observedValues": ["10 kanal", "16 kanal"],
+      "customerWording": "The latest approved project-area figure needs confirmation from the Aureum Sales Team.",
+      "resolutionRequired": "Approve one value with a current supporting source.",
+      "state": "sales_confirmation",
+      "sourceRefs": ["Training master conflict register"]
+    },
+    {
+      "id": "conflict.inventory.apartment-total",
+      "topic": "inventory",
+      "observedValues": ["253 stated apartments", "251 visible inventory rows"],
+      "customerWording": "The current total apartment count is being reconciled; the Sales Team can confirm the latest approved schedule.",
+      "resolutionRequired": "Reconcile missing or superseded inventory rows before publishing a total.",
+      "state": "sales_confirmation",
+      "sourceRefs": ["Training master", "Residential inventory sheet snapshot"]
+    },
+    {
+      "id": "conflict.inventory.office-layout",
+      "topic": "offices",
+      "observedValues": ["5 per floor / 35 total", "7 per floor / 49 total"],
+      "customerWording": "The current office schedule must be checked against the latest approved inventory before quoting a total.",
+      "resolutionRequired": "Approve the active office layout revision.",
+      "state": "sales_confirmation",
+      "sourceRefs": ["Training master", "Corporate Offices inventory snapshot"]
+    },
+    {
+      "id": "conflict.scope.hotel",
+      "topic": "project_scope",
+      "observedValues": ["Older project material includes Hotel", "Current website scope removes Hotel"],
+      "customerWording": "Hotel-related project scope is not part of the current public chatbot release and requires Sales confirmation.",
+      "resolutionRequired": "Approve whether Hotel may be discussed in current public channels.",
+      "state": "sales_confirmation",
+      "sourceRefs": ["Current website instruction", "Historical project brochures"]
+    },
+    {
+      "id": "conflict.legal.lda-noc",
+      "topic": "approvals",
+      "observedValues": ["No approved LDA/NOC document in the release", "Customer may ask for LDA or NOC status"],
+      "customerWording": "I can confirm only the project-provided TMA wording; please request supporting approval documents from the Sales Team.",
+      "resolutionRequired": "Add an approved supporting document before publishing any LDA or separate NOC claim.",
+      "state": "sales_confirmation",
+      "sourceRefs": ["Authorized approval instruction", "Training master conflict register"]
+    }
+  ]
+}
+

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/internal/crm-outbox/drain",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/internal/operations/monitor",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

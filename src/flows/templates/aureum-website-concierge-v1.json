@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "aureum-flow-graph.v1",
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Website conversation start",
+      "type": "start"
+    },
+    {
+      "id": "registration_consent",
+      "name": "Registration and privacy consent",
+      "type": "registration_consent",
+      "requiredFields": ["first_name", "last_name", "phone", "interest"],
+      "minimumIdentity": "name_and_phone",
+      "consentVersion": "aureum-chat-consent-2026-11-26.v1"
+    },
+    {
+      "id": "qualification_variables",
+      "name": "Qualification details",
+      "type": "variable_extract",
+      "variables": [
+        { "name": "purpose", "source": "message", "required": false },
+        { "name": "payment_preference", "source": "message", "required": false },
+        { "name": "best_contact_method", "source": "message", "required": false },
+        { "name": "budget", "source": "message", "required": false },
+        { "name": "purchase_timeline", "source": "message", "required": false }
+      ]
+    },
+    {
+      "id": "interest_route",
+      "name": "Interest routing",
+      "type": "condition"
+    },
+    {
+      "id": "grounded_conversation",
+      "name": "Grounded Aureum conversation",
+      "type": "ai_conversation",
+      "policyGuard": true,
+      "knowledgeReleaseVersion": "aureum-kb-v1",
+      "instructions": "Answer concisely in English, Roman Urdu, or Urdu using only approved Aureum facts. Never promise availability, discounts, returns, approvals, payments, or confirmed appointments."
+    },
+    {
+      "id": "safe_fallback",
+      "name": "Safe interest fallback",
+      "type": "deterministic_message",
+      "policyGuard": true,
+      "messages": {
+        "en": "I can help with Aureum apartments, shops, offices, food-court spaces, project details, or a follow-up request.",
+        "romanUrdu": "Main Aureum apartments, shops, offices, food-court spaces, project details ya follow-up request mein madad kar sakta hoon.",
+        "urdu": "میں اوریئم اپارٹمنٹس، دکانوں، دفاتر، فوڈ کورٹ اسپیس، پراجیکٹ کی معلومات یا فالو اپ درخواست میں مدد کر سکتا ہوں۔"
+      }
+    },
+    {
+      "id": "complete",
+      "name": "Conversation completes normally",
+      "type": "end",
+      "outcome": "completed"
+    }
+  ],
+  "edges": [
+    { "id": "start_registration", "from": "start", "to": "registration_consent", "kind": "always", "label": "", "priority": 0 },
+    { "id": "registration_qualification", "from": "registration_consent", "to": "qualification_variables", "kind": "always", "label": "", "priority": 0 },
+    { "id": "qualification_route", "from": "qualification_variables", "to": "interest_route", "kind": "always", "label": "", "priority": 0 },
+    {
+      "id": "interest_known",
+      "from": "interest_route",
+      "to": "grounded_conversation",
+      "kind": "match",
+      "label": "Interest available",
+      "priority": 0,
+      "predicate": { "variable": "interest", "operator": "exists", "value": null }
+    },
+    { "id": "interest_fallback", "from": "interest_route", "to": "safe_fallback", "kind": "fallback", "label": "Interest missing", "priority": 100 },
+    { "id": "conversation_complete", "from": "grounded_conversation", "to": "complete", "kind": "always", "label": "", "priority": 0 },
+    { "id": "fallback_complete", "from": "safe_fallback", "to": "complete", "kind": "always", "label": "", "priority": 0 }
+  ]
+}

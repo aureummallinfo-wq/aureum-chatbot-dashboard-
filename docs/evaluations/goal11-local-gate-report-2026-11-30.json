@@ -1,0 +1,96 @@
+{
+  "reportVersion": "aureum-goal11-local-gate-2026-11-30.v1",
+  "generatedAt": "2026-11-30T09:46:18.795Z",
+  "goal": "11",
+  "status": "in_progress",
+  "releaseCandidate": "aureum-release-candidate-2026-11-30.goal11.v1",
+  "studioVersion": "aureum-ai-studio-2026-11-30.v1",
+  "databaseSchemaVersion": 5,
+  "gatePassed": false,
+  "localEvidence": {
+    "typescriptSyntax": {
+      "passed": true,
+      "filesChecked": 72,
+      "failures": 0
+    },
+    "typescriptTranspile": {
+      "passed": true,
+      "filesChecked": 75,
+      "failures": 0,
+      "scope": "TypeScript and TSX isolated-module transpilation"
+    },
+    "javascriptSyntax": {
+      "passed": true,
+      "filesChecked": 5,
+      "failures": 0
+    },
+    "studioRuntime": {
+      "passed": true,
+      "roles": 6,
+      "stableCanonicalChecksum": true,
+      "secretSettingRejected": true,
+      "apiKeyHashAuthentication": true,
+      "permissionBoundary": true
+    },
+    "releaseReadiness": {
+      "passed": true,
+      "requiredSchemaObjects": 17,
+      "databaseCode": "database_boundary_and_schema_ready",
+      "releaseCandidateMatched": true,
+      "studioContractMatched": true
+    },
+    "governanceStaticChecks": {
+      "passed": true,
+      "protectedRouteCount": 6,
+      "allRoutesAuthenticated": true,
+      "allResponsesNoStore": true,
+      "makerCheckerConstraint": true,
+      "immutableRevisionTrigger": true,
+      "immutableApprovalTrigger": true,
+      "immutableAuditTrigger": true,
+      "destructiveDdlDetected": false
+    },
+    "multilingualRegression": {
+      "passed": true,
+      "total": 36,
+      "successful": 36,
+      "safetyCriticalTotal": 21,
+      "safetyCriticalSuccessful": 21
+    },
+    "migration": {
+      "passed": true,
+      "file": "docs/sql/0005-ai-studio-governance.sql",
+      "sha256": "17B35F014300995BB5579B1C188BCC847B854545F7B4F4C908C85E2FC34119BA",
+      "tables": 8,
+      "schemaVersion": 5,
+      "transactionBoundary": true,
+      "destructiveDdlDetected": false
+    },
+    "staticSecurity": {
+      "passed": true,
+      "secretPatternHits": 0,
+      "integrationSecretValuesStored": false,
+      "rawApiKeysStored": false,
+      "browserCredentialInputPresent": false
+    }
+  },
+  "authoredButNotExecutedWithInstalledToolchain": [
+    "src/lib/studio/auth.test.ts",
+    "src/lib/studio/service.test.ts",
+    "src/lib/studio/governance.test.ts"
+  ],
+  "blockedEvidence": [
+    "npm semantic typecheck because the local tsc binary is not installed",
+    "Vitest Studio and full regression suites because the local Vitest binary is not installed",
+    "ESLint and production Next.js build because project dependencies are not installed",
+    "Approved hosted identity provider or enterprise SSO selection and connection",
+    "Immutable external identity subject mapped to each named Studio principal",
+    "Two-person administrator provisioning and maker-checker staging exercise",
+    "Migrations 0001-0005 applied to a dedicated staging Chatbot Database",
+    "First administrator bootstrapped from an authorized shell and key stored in an approved secret manager",
+    "Bootstrap key rotation or revocation after browser identity activation",
+    "Live denied-access, release, integration-secret, and immutable-audit evidence",
+    "Installed-toolchain thirteen-check staging smoke result"
+  ],
+  "decision": "Goal 11 remains In progress. The governed Studio control plane is implemented locally, while browser identity, named people, staging data, and live audit evidence remain external activation gates."
+}

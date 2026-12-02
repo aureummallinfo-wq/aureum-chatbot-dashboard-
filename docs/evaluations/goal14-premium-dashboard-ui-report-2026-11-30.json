@@ -1,0 +1,48 @@
+{
+  "reportId": "aureum-goal14-premium-dashboard-ui-2026-11-30.v1",
+  "decision": {
+    "localPremiumUiGatePassed": true,
+    "stagingGatePassed": false,
+    "productionGatePassed": false
+  },
+  "screens": [
+    { "route": "/", "name": "Platform Overview", "desktopReviewed": true, "mobile390Reviewed": true },
+    { "route": "/studio", "name": "AI Studio", "desktopReviewed": true, "mobile390Reviewed": true },
+    { "route": "/studio/flows", "name": "Flow Builder", "desktopReviewed": true, "mobile390Reviewed": true }
+  ],
+  "gates": {
+    "typecheck": true,
+    "lint": { "passed": true, "errors": 0, "warnings": 0 },
+    "tests": { "passed": 151, "total": 151, "files": 28 },
+    "flowLocal": { "passed": 16, "total": 16 },
+    "agentsLocal": { "passed": 12, "total": 12 },
+    "performance": {
+      "samples": 360,
+      "p50Ms": 5.622,
+      "p95Ms": 14.657,
+      "p99Ms": 44.249,
+      "maxMs": 93.385,
+      "p95BudgetMs": 100,
+      "passed": true
+    },
+    "dependencyAuditKnownVulnerabilities": 0,
+    "productionBuild": { "passed": true, "environment": "brand-new-clean-windows-qa-path" },
+    "documentOverflowAt390": false
+  },
+  "flowCandidate": { "nodes": 7, "edges": 7, "schemaValidatedOnRender": true },
+  "flowGateFixture": {
+    "nodes": 6,
+    "edges": 6,
+    "checksum": "984dda8f1503a5fab9f23ec009fdb928b63bd512263a604bc0d193dd99d4d819"
+  },
+  "openGates": [
+    "identity-provider",
+    "staging-database",
+    "migration-0007",
+    "tenant-isolation",
+    "staging-publish",
+    "retail-e2e-smoke",
+    "recovery-rehearsal",
+    "release-signoff"
+  ]
+}

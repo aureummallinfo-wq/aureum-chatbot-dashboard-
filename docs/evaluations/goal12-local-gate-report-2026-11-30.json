@@ -1,0 +1,96 @@
+{
+  "reportVersion": "aureum-goal12-local-gate-2026-11-30.v1",
+  "generatedAt": "2026-11-30T10:09:41.985Z",
+  "goal": "12",
+  "status": "in_progress",
+  "releaseCandidate": "aureum-release-candidate-2026-11-30.goal12.v1",
+  "reliabilityVersion": "aureum-reliability-2026-11-30.v1",
+  "databaseSchemaVersion": 5,
+  "referenceCompetitor": "Retell AI",
+  "gatePassed": false,
+  "localEvidence": {
+    "typescriptSyntax": {
+      "passed": true,
+      "filesChecked": 78,
+      "failures": 0
+    },
+    "typescriptTranspile": {
+      "passed": true,
+      "filesChecked": 81,
+      "failures": 0,
+      "scope": "TypeScript and TSX isolated-module transpilation"
+    },
+    "javascriptSyntax": {
+      "passed": true,
+      "filesChecked": 6,
+      "failures": 0
+    },
+    "deterministicPerformance": {
+      "passed": true,
+      "samples": 360,
+      "budgetP95Ms": 100,
+      "p50Ms": 2.438,
+      "p95Ms": 2.721,
+      "p99Ms": 3.173,
+      "maxMs": 7.563
+    },
+    "reliabilityRuntime": {
+      "passed": true,
+      "conversationBulkhead": true,
+      "modelBulkhead": true,
+      "providerCircuitOpenAndRecovery": true,
+      "operationSpecificBudgets": true,
+      "crmWorkerBoundedConcurrency": true,
+      "redactedReliabilityStatus": true
+    },
+    "protectedReliabilityEndpoint": {
+      "passed": true,
+      "authenticated": true,
+      "noStore": true,
+      "databaseCanaryTimeoutMs": 2000,
+      "telemetryTimeoutMs": 3000,
+      "maxDurationSeconds": 10
+    },
+    "multilingualRegression": {
+      "passed": true,
+      "total": 36,
+      "successful": 36,
+      "safetyCriticalTotal": 21,
+      "safetyCriticalSuccessful": 21
+    },
+    "competitiveBenchmark": {
+      "passed": true,
+      "officialReference": "Retell AI",
+      "benchmarkDocument": "docs/competitive/RETELL_AI_COMPETITOR_BENCHMARK_2026-11-30.md",
+      "moduleRoadmap": "docs/competitive/RETELL_INSPIRED_MODULE_ROADMAP.md",
+      "plannedGoals": [13, 14, 15, 16, 17, 18]
+    },
+    "staticSecurity": {
+      "passed": true,
+      "secretPatternHits": 0,
+      "replacementCharacterHits": 0,
+      "rawProviderErrorsExposed": false,
+      "dependencyCredentialsReturned": false
+    }
+  },
+  "authoredButNotExecutedWithInstalledToolchain": [
+    "src/lib/reliability/reliability.test.ts",
+    "src/lib/operations/monitor.test.ts",
+    "src/lib/crm/worker.test.ts",
+    "src/lib/ai/openai-responses.test.ts"
+  ],
+  "blockedEvidence": [
+    "npm semantic typecheck because the local tsc binary is not installed",
+    "Vitest reliability and full regression suites because the local Vitest binary is not installed",
+    "ESLint and production Next.js build because project dependencies are not installed",
+    "Representative staging load test at expected and two-times peak traffic",
+    "Thirty-minute staging soak with memory, database, error-rate, and backlog evidence",
+    "AI provider circuit-open and deterministic-fallback staging drill",
+    "Database outage and recovery drill",
+    "CRM receiver outage, retry, dead-letter, and reconciliation drill",
+    "Serverless scale-out and database-capacity evidence",
+    "Fourteen-check staging smoke result",
+    "Named reviewer capacity and recovery approval"
+  ],
+  "decision": "Goal 12 remains In progress. The Retell-benchmarked reliability controls and local performance gate pass, while real staging capacity, soak, dependency-failure, and recovery evidence remain external gates."
+}

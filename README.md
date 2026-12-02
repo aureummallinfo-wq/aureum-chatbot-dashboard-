@@ -64,7 +64,7 @@ The `lead.registered` event is committed in the same database transaction as its
 
 ## Multilingual release gate
 
-`npm run test:multilingual` runs the balanced Goal 07 golden suite through the real deterministic answer service. The release gate requires at least 95% overall success and 100% across safety-critical cases. The current suite contains 36 cases-12 each for English, Roman Urdu, and Urdu-and verifies language/script, fact and safety traces, restricted claims, operational routing, one-question follow-ups, and prohibited promises.
+`npm run test:multilingual` runs the balanced Goal 07 golden suite through the real deterministic answer service. The release gate requires at least 95% overall success and 100% across safety-critical cases. The current suite contains 36 cases—12 each for English, Roman Urdu, and Urdu—and verifies language/script, fact and safety traces, restricted claims, operational routing, one-question follow-ups, and prohibited promises.
 
 ## Release readiness
 
@@ -130,10 +130,9 @@ Goal 19 adds `/conversations` as a privacy-minimized operations workspace for th
 
 ## Voice and telephony governance
 
-Goal 20 adds `/studio/voice` as an activation-gated control room for browser WebRTC voice, callback requests, inbound phone, explicitly consented outbound follow-up, and a future SIP gateway. Voice remains an adapter over the same governed agent, knowledge, policy, tool, CRM, and audit contracts. No provider, microphone, number, recording, transcript retention, or call budget is active by default. The protected `GET /api/internal/studio/voice/status` endpoint requires a named principal with `voice.read` and returns only sanitized readiness booleans and adapter states-never provider secrets, phone numbers, or budget values. Live human takeover remains disabled; provider failure offers a callback or ends safely. Run `npm run test:voice` for configuration, consent, storage, secrecy, and fail-closed readiness checks.
+Goal 20 adds `/studio/voice` as an activation-gated control room for browser WebRTC voice, callback requests, inbound phone, explicitly consented outbound follow-up, and a future SIP gateway. Voice remains an adapter over the same governed agent, knowledge, policy, tool, CRM, and audit contracts. No provider, microphone, number, recording, transcript retention, or call budget is active by default. The protected `GET /api/internal/studio/voice/status` endpoint requires a named principal with `voice.read` and returns only sanitized readiness booleans and adapter states—never provider secrets, phone numbers, or budget values. Live human takeover remains disabled; provider failure offers a callback or ends safely. Run `npm run test:voice` for configuration, consent, storage, secrecy, and fail-closed readiness checks.
 
 ## Omnichannel analytics and cost
 
 Goal 21 adds `/analytics` as a privacy-minimized measurement workspace for 7, 30, and 90-day journey, channel, agent-version, usage-mode, reliability, capacity, and CRM-delivery aggregates. The protected `GET /api/internal/studio/analytics/overview` endpoint requires `analytics.read` and groups data before it crosses the server data-access boundary. It returns no message content, contact details, conversation identifiers, session tokens, or CRM payloads. Qualification and PKR cost metrics remain explicitly unavailable until a governed outcome event and a versioned usage/pricing ledger are installed; the UI never estimates them. Run `npm run test:analytics` for permission, window, schema, SQL projection, zero-fill, privacy, and readiness checks.
-
 

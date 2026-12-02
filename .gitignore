@@ -1,0 +1,16 @@
+.next/
+node_modules/
+coverage/
+.env*
+!.env.example
+*.tsbuildinfo
+*.dump
+*.sql.gz
+database-backups/
+*.zip
+*.log
+installers/*.exe
+dify-v1.20.0/
+.claude/
+.gitmeta-local/
+

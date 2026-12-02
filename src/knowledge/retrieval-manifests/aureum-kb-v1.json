@@ -1,0 +1,12 @@
+{
+  "releaseId": "aureum-kb-v1",
+  "provider": "openai-vector-store",
+  "providerStatus": "pending-server-credentials",
+  "customerSafeSource": "src/knowledge/releases/aureum-kb-v1.json",
+  "metadata": ["factId", "topic", "language", "authority", "effectiveAt", "expiresAt", "state"],
+  "filterPolicy": "approved-and-effective-only",
+  "liveDataPolicy": "availability, unit status, final quote, and parking allocation require server-side CRM or inventory tools",
+  "rollback": "Change the active release pointer to the prior verified manifest, invalidate cached retrieval traces, and rerun the critical retrieval suite.",
+  "activationGate": "Attach an owned OpenAI vector store ID after server-side credential and budget approval."
+}
+

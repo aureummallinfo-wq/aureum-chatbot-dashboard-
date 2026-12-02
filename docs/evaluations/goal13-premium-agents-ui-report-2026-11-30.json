@@ -1,0 +1,60 @@
+{
+  "suite": "aureum-goal13-premium-agents-ui-2026-11-30.v1",
+  "route": "/studio/agents",
+  "result": "passed_local_ui_and_contract_gates",
+  "productionStatus": "blocked_pending_identity_migration_and_staging_evidence",
+  "truthBoundary": {
+    "dataSource": "contract_valid_local_fixture",
+    "liveRegistryConnected": false,
+    "productionTags": 0,
+    "runtimePinSimulated": true
+  },
+  "checks": {
+    "typecheck": true,
+    "lint": true,
+    "tests": {
+      "filesPassed": 28,
+      "testsPassed": 151,
+      "testsTotal": 151
+    },
+    "agentLocalGate": {
+      "passed": true,
+      "checksPassed": 12,
+      "checksTotal": 12
+    },
+    "flowLocalGate": {
+      "passed": true,
+      "checksPassed": 16,
+      "checksTotal": 16
+    },
+    "performance": {
+      "passed": true,
+      "samples": 360,
+      "budgetP95Ms": 100,
+      "p50Ms": 5.327,
+      "p95Ms": 8.403,
+      "p99Ms": 36.559,
+      "maxMs": 57.225
+    },
+    "cleanInstallVulnerabilities": 0,
+    "productionBuild": true
+  },
+  "responsive": [
+    { "viewportWidth": 1440, "clientWidth": 1425, "documentWidth": 1425, "passed": true },
+    { "viewportWidth": 1024, "clientWidth": 1009, "documentWidth": 1009, "passed": true },
+    { "viewportWidth": 768, "clientWidth": 753, "documentWidth": 753, "passed": true },
+    { "viewportWidth": 390, "clientWidth": 390, "documentWidth": 390, "passed": true },
+    { "viewportWidth": 320, "clientWidth": 320, "documentWidth": 320, "passed": true }
+  ],
+  "screenPatterns": [
+    "local_live_evidence_banner",
+    "agent_identity_and_environment_matrix",
+    "lineage_aware_version_registry",
+    "release_readiness_rail",
+    "immutable_snapshot_inspector",
+    "exact_normalized_comparison",
+    "simulated_runtime_pin",
+    "maker_checker_lifecycle",
+    "history_backed_rollback_empty_state"
+  ]
+}
