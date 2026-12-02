@@ -7,12 +7,6 @@ import { chunkText, extractTitle, extractCategory } from "@/lib/knowledge/chunke
 export const dynamic = "force-dynamic";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ALLOWED_TYPES = new Set([
-  "text/plain",
-  "text/markdown",
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
 const ALLOWED_EXTENSIONS = new Set([".txt", ".md", ".pdf", ".docx"]);
 
 function errorResponse(status: number, message: string) {
