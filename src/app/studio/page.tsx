@@ -215,8 +215,8 @@ export default async function StudioPage() {
               </div>
               <div className={styles.availabilityRow}>
                 <span className={styles.availabilityIcon}><Icon name="test" size={18} /></span>
-                <div><strong>Test Lab</strong><small>Scenario composer runs in local development.</small></div>
-                <StatusPill label="Local only" />
+                <div><strong><Link href="/studio/test-lab">Test Lab</Link></strong><small>Preview widget answers in isolated runs without customer records.</small></div>
+                <StatusPill label="Isolated preview" />
               </div>
               <div className={styles.availabilityRow}>
                 <span className={styles.availabilityIcon}><Icon name="agent" size={18} /></span>
