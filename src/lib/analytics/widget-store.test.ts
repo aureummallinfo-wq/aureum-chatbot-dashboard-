@@ -41,7 +41,7 @@ describe("widget analytics Postgres store", () => {
     const messages = statements.find((statement) => statement.includes("AS visitor_messages"))!;
     expect(conversations).toMatch(/c\.workspace_id = \$1/);
     expect(conversations).toMatch(/c\.created_at >= \$2::timestamptz[\s\S]*c\.created_at < \$3::timestamptz/);
-    expect(conversations).toMatch(/m\.conversation_id = c\.id/);
+    expect(conversations).toMatch(/m\.conversation_id = c\.id[\s\S]*m\.created_at < \$3::timestamptz/);
     expect(conversations).toMatch(/COUNT\(DISTINCT c\.id\) FILTER \(WHERE m\.role = 'user'\)/);
     expect(messages).toMatch(/JOIN chatbot_widget_conversations AS c ON c\.id = m\.conversation_id/);
     expect(messages).toMatch(/c\.workspace_id = \$1/);
