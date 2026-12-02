@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import styles from "./knowledge.module.css";
 
 type Document = {
   id: string;
@@ -23,236 +25,236 @@ const CATEGORIES = [
   { value: "promotions", label: "Promotions & Offers" },
 ];
 
+const allowedExtensions = new Set(["md", "txt", "pdf", "docx"]);
+const maxFileSize = 5 * 1024 * 1024;
+
+function categoryLabel(category: string) {
+  return CATEGORIES.find((item) => item.value === category)?.label ?? category;
+}
+
+function statusLabel(status: Document["status"]) {
+  if (status === "ready") return "Ready";
+  if (status === "processing") return "Processing";
+  return "Failed";
+}
+
+function dateLabel(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
+}
+
 export function KnowledgeUpload() {
+  const router = useRouter();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("general");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchDocuments = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetch("/api/knowledge/documents");
-      const data = await res.json();
-      if (data.documents) setDocuments(data.documents);
-    } catch {
-      // silent
+      const response = await fetch("/api/knowledge/documents", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.documents)) {
+        throw new Error(data.error || "Could not load documents.");
+      }
+      setDocuments(data.documents);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load documents. Try again.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void fetchDocuments();
-    }, 0);
+    const timeout = window.setTimeout(() => { void fetchDocuments(); }, 0);
     return () => window.clearTimeout(timeout);
   }, [fetchDocuments]);
 
   async function uploadFile(file: File) {
+    if (uploading) return;
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!allowedExtensions.has(extension)) {
+      setError("Use a .md, .txt, .pdf, or .docx file.");
+      return;
+    }
+    if (file.size > maxFileSize) {
+      setError("File exceeds the 5 MB limit.");
+      return;
+    }
     setUploading(true);
     setError(null);
     setSuccess(null);
-
     const formData = new FormData();
     formData.append("file", file);
     formData.append("category", selectedCategory);
-
     try {
-      const res = await fetch("/api/knowledge/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Upload failed.");
-        return;
-      }
-
-      setSuccess(`"${data.title}" uploaded successfully (${data.chunkCount} chunks).`);
-      fetchDocuments();
-    } catch {
-      setError("Upload failed. Please try again.");
+      const response = await fetch("/api/knowledge/upload", { method: "POST", body: formData });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Upload failed.");
+      setSuccess(`“${data.title}” uploaded. ${data.chunkCount} text chunks stored.`);
+      await fetchDocuments();
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Upload failed. Try again.");
     } finally {
       setUploading(false);
     }
   }
 
   function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    uploadFile(files[0]);
+    if (!files?.length) return;
+    void uploadFile(files[0]);
   }
 
-  async function handleDelete(docId: string, title: string) {
-    if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+  async function handleDelete(document: Document) {
+    if (!window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return;
+    setDeletingId(document.id);
+    setError(null);
+    setSuccess(null);
     try {
-      const res = await fetch("/api/knowledge/documents", {
+      const response = await fetch("/api/knowledge/documents", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: docId }),
+        body: JSON.stringify({ documentId: document.id }),
       });
-      if (res.ok) {
-        setDocuments((prev) => prev.filter((d) => d.id !== docId));
-        setSuccess(`"${title}" deleted.`);
-      }
-    } catch {
-      setError("Failed to delete document.");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not delete document.");
+      setDocuments((current) => current.filter((item) => item.id !== document.id));
+      setSuccess(`“${document.title}” deleted.`);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete document. Try again.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
-  const statusColors: Record<string, { bg: string; text: string; label: string }> = {
-    ready: { bg: "#dcfce7", text: "#166534", label: "Ready" },
-    processing: { bg: "#fef3c7", text: "#92400e", label: "Processing" },
-    error: { bg: "#fee2e2", text: "#991b1b", label: "Error" },
-  };
+  const categoriesInUse = Array.from(new Set(documents.map((document) => document.category))).sort();
+  const visibleDocuments = documents.filter((document) => {
+    const matchesSearch = `${document.title} ${document.file_name} ${document.category}`
+      .toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+    return matchesSearch
+      && (statusFilter === "all" || document.status === statusFilter)
+      && (categoryFilter === "all" || document.category === categoryFilter);
+  });
 
   return (
     <div>
-      {/* Upload area */}
       <div
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+        className={`${styles.dropzone}${dragOver ? ` ${styles.dropzoneActive}` : ""}`}
+        onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); handleFiles(e.dataTransfer.files); }}
-        onClick={() => fileInputRef.current?.click()}
-        style={{
-          border: `2px dashed ${dragOver ? "var(--ink, #111827)" : "var(--line, #d1d5db)"}`,
-          borderRadius: "12px",
-          padding: "40px 24px",
-          textAlign: "center",
-          cursor: "pointer",
-          background: dragOver ? "rgba(17,24,39,0.03)" : "var(--surface, #f9fafb)",
-          transition: "all 0.15s",
-          marginBottom: "16px",
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragOver(false);
+          handleFiles(event.dataTransfer.files);
         }}
       >
+        <div>
+          <strong>{uploading ? "Uploading and processing…" : "Drop a file here"}</strong>
+          <p>One file at a time · Markdown, text, PDF, or Word · up to 5 MB</p>
+        </div>
+        <button type="button" className="button buttonSecondary" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
+          {uploading ? "Working…" : "Choose file"}
+        </button>
         <input
+          aria-label="Choose a knowledge document"
           ref={fileInputRef}
           type="file"
           accept=".md,.txt,.pdf,.docx"
-          onChange={(e) => handleFiles(e.target.files)}
-          style={{ display: "none" }}
-        />
-        <div style={{ marginBottom: "8px" }}>
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted, #9ca3af)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ margin: "0 auto" }}>
-            <path d="M12 3v12M7 8l5-5 5 5" />
-            <path d="M20 21H4a2 2 0 0 1-2-2v-4h20v4a2 2 0 0 1-2 2Z" />
-          </svg>
-        </div>
-        {uploading ? (
-          <p style={{ color: "var(--ink, #111827)", fontWeight: 500, margin: 0 }}>Uploading...</p>
-        ) : (
-          <>
-            <p style={{ fontWeight: 500, color: "var(--text, #111827)", margin: "0 0 4px" }}>
-              Drop a file here or click to upload
-            </p>
-            <p style={{ fontSize: "13px", color: "var(--text-muted, #6b7280)", margin: 0 }}>
-              Supports .md, .txt, .pdf, .docx (max 5MB)
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* Category selector */}
-      <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "24px" }}>
-        <label style={{ fontSize: "13px", fontWeight: 500, color: "var(--text, #111827)" }}>Category:</label>
-        <select
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          style={{
-            padding: "6px 12px",
-            borderRadius: "8px",
-            border: "1px solid var(--border, #d1d5db)",
-            fontSize: "13px",
-            background: "var(--surface, #fff)",
-            color: "var(--text, #111827)",
+          hidden
+          onChange={(event) => {
+            handleFiles(event.target.files);
+            event.target.value = "";
           }}
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>{c.label}</option>
-          ))}
-        </select>
+        />
+      </div>
+      <div className={styles.uploadControls}>
+        <div className={styles.field}>
+          <label htmlFor="knowledge-category">Upload category</label>
+          <select id="knowledge-category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}>
+            {CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
+          </select>
+        </div>
+        <p className={styles.help}>The file is added to this workspace. Review its status before relying on it in answers.</p>
       </div>
 
-      {/* Feedback messages */}
-      {error && (
-        <div style={{
-          background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px",
-          padding: "12px 16px", marginBottom: "16px", color: "#dc2626", fontSize: "13px",
-        }}>
-          {error}
-        </div>
-      )}
-      {success && (
-        <div style={{
-          background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px",
-          padding: "12px 16px", marginBottom: "16px", color: "#166534", fontSize: "13px",
-        }}>
-          {success}
-        </div>
-      )}
+      {error && <div className={`${styles.feedback} ${styles.feedbackError}`} role="alert">{error}</div>}
+      {success && <div className={`${styles.feedback} ${styles.feedbackSuccess}`} role="status">{success}</div>}
 
-      {/* Documents list */}
+      <div className={styles.libraryHeader} id="library">
+        <h3>Document library</h3>
+        <span>{loading ? "Loading…" : `${visibleDocuments.length} of ${documents.length}`}</span>
+      </div>
+      <div className={styles.filters}>
+        <div className={`${styles.field} ${styles.search}`}>
+          <label htmlFor="knowledge-search">Search documents</label>
+          <input id="knowledge-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, file, or category" />
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="knowledge-status">Status</label>
+          <select id="knowledge-status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="ready">Ready</option>
+            <option value="processing">Processing</option>
+            <option value="error">Failed</option>
+          </select>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="knowledge-filter-category">Category</label>
+          <select id="knowledge-filter-category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <option value="all">All categories</option>
+            {categoriesInUse.map((category) => <option key={category} value={category}>{categoryLabel(category)}</option>)}
+          </select>
+        </div>
+      </div>
+
       {loading ? (
-        <p style={{ color: "var(--text-muted, #6b7280)", fontSize: "13px" }}>Loading documents...</p>
+        <div className={styles.emptyState} role="status">Loading documents…</div>
       ) : documents.length === 0 ? (
-        <div style={{
-          textAlign: "center", padding: "40px", color: "var(--text-muted, #6b7280)",
-          background: "var(--surface, #f9fafb)", borderRadius: "12px",
-          border: "1px solid var(--border, #e5e7eb)",
-        }}>
-          <p style={{ fontWeight: 500, marginBottom: "4px" }}>No documents yet</p>
-          <p style={{ fontSize: "13px", margin: 0 }}>Upload your first document to start training the chatbot.</p>
+        <div className={styles.emptyState}>
+          <strong>No documents yet</strong>
+          Upload a source file to make its facts available to the chatbot.
+          {error && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
         </div>
+      ) : visibleDocuments.length === 0 ? (
+        <div className={styles.emptyState}><strong>No matching documents</strong>Adjust the search or filters to see more results.</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          {documents.map((doc) => {
-            const st = statusColors[doc.status] || statusColors.error;
-            return (
-              <div
-                key={doc.id}
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "space-between",
-                  padding: "14px 16px", background: "var(--surface, #fff)",
-                  border: "1px solid var(--border, #e5e7eb)", borderRadius: "10px",
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                    <strong style={{ fontSize: "14px", color: "var(--text, #111827)" }}>{doc.title}</strong>
-                    <span style={{
-                      fontSize: "11px", padding: "2px 8px", borderRadius: "10px",
-                      background: st.bg, color: st.text, fontWeight: 500,
-                    }}>
-                      {st.label}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-muted, #6b7280)", display: "flex", gap: "12px" }}>
-                    <span>{doc.file_name}</span>
-                    <span>{doc.chunk_count} chunks</span>
-                    <span>{doc.category}</span>
-                    <span>{new Date(doc.created_at).toLocaleDateString()}</span>
-                  </div>
+        <ul className={styles.documentList} aria-label="Knowledge documents">
+          {visibleDocuments.map((document) => (
+            <li className={styles.document} key={document.id}>
+              <div className={styles.documentMain}>
+                <div className={styles.documentTitle}>
+                  <strong>{document.title}</strong>
+                  <span className={`${styles.status} ${document.status === "ready" ? styles.ready : document.status === "processing" ? styles.processing : styles.failed}`}>
+                    {statusLabel(document.status)}
+                  </span>
                 </div>
-                <button
-                  onClick={() => handleDelete(doc.id, doc.title)}
-                  style={{
-                    background: "none", border: "none", cursor: "pointer", padding: "6px",
-                    color: "var(--text-muted, #9ca3af)", borderRadius: "6px",
-                  }}
-                  title="Delete document"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                  </svg>
-                </button>
+                <div className={styles.documentMeta}>
+                  <span>{document.file_name}</span>
+                  <span>{categoryLabel(document.category)}</span>
+                  <span>{document.chunk_count} chunks</span>
+                  <span>{dateLabel(document.created_at)}</span>
+                </div>
               </div>
-            );
-          })}
-        </div>
+              <button type="button" className={styles.deleteButton} disabled={deletingId === document.id} onClick={() => void handleDelete(document)} aria-label={`Delete ${document.title}`}>
+                {deletingId === document.id ? "Deleting…" : "Delete"}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
