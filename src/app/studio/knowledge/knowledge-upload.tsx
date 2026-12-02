@@ -225,8 +225,8 @@ export function KnowledgeUpload() {
         <div className={styles.emptyState} role="status">Loading documents…</div>
       ) : documents.length === 0 ? (
         <div className={styles.emptyState}>
-          <strong>No documents yet</strong>
-          Upload a source file to make its facts available to the chatbot.
+          <strong>{error ? "Could not load documents" : "No documents yet"}</strong>
+          {error ? "Check the connection and try again." : "Upload a source file to make its facts available to the chatbot."}
           {error && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
         </div>
       ) : visibleDocuments.length === 0 ? (
