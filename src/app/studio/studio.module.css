@@ -11,6 +11,7 @@
   gap: 1.5rem;
 }
 .hero :global(.pageHeroCopy > p) { max-width: 690px; }
+.hero :global(.pageEyebrow) { color: #785810; }
 .heroActions {
   display: flex;
   align-items: center;
@@ -139,7 +140,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: var(--accent);
+  color: #785810;
   font-size: 0.78rem;
   font-weight: 650;
   white-space: nowrap;
@@ -193,7 +194,7 @@
   font-size: 0.78rem;
 }
 .smallLinkRow span, .smallLinkRow a { display: inline-flex; align-items: center; gap: 0.45rem; }
-.smallLinkRow a { color: var(--accent); font-weight: 650; }
+.smallLinkRow a { color: #785810; font-weight: 650; }
 .smallLinkRow a:hover { text-decoration: underline; }
 .availabilityRow {
   display: flex;
