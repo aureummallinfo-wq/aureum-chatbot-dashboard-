@@ -1,0 +1,230 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+.hero {
+  margin-bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.hero :global(.pageHeroCopy > p) { max-width: 690px; }
+.heroActions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.summaryItem {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1.05rem 1.3rem;
+}
+.summaryItem + .summaryItem { border-left: 1px solid var(--line-soft); }
+.summaryLabel, .eyebrow {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+.summaryItem strong {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.summaryNote {
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.85fr);
+  align-items: start;
+  gap: 1.35rem;
+}
+.primaryColumn, .sideColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+  min-width: 0;
+}
+.section {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.sectionHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem 0.95rem;
+}
+.sectionHeading h2 {
+  font-size: 1rem;
+  line-height: 1.3;
+  margin-top: 0.2rem;
+}
+.sectionAside {
+  color: var(--muted-cool);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.controlList { border-top: 1px solid var(--line-soft); }
+.controlRow {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 1.15rem 1.25rem;
+  min-width: 0;
+}
+.controlRow + .controlRow { border-top: 1px solid var(--line-soft); }
+.controlIcon, .runtimeIcon, .availabilityIcon, .documentIcon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--gold);
+}
+.controlContent { min-width: 0; flex: 1; }
+.controlTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.controlTitle h3, .runtimeBlock h3 { font-size: 0.92rem; font-weight: 650; }
+.controlContent p, .runtimeBlock p {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-top: 0.35rem;
+}
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  white-space: nowrap;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.good { background: var(--green-soft); color: var(--green); }
+.warning { background: var(--amber-soft); color: var(--amber); }
+.neutral { background: var(--canvas-deep); color: var(--ink-soft); }
+.rowAction, .textLink, .bottomLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.rowAction:hover, .textLink:hover, .bottomLink:hover { text-decoration: underline; }
+.documentList { list-style: none; border-top: 1px solid var(--line-soft); }
+.documentRow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.8rem;
+  padding: 0.8rem 1.25rem;
+}
+.documentRow + .documentRow { border-top: 1px solid var(--line-soft); }
+.documentIcon {
+  width: 32px;
+  height: 32px;
+  background: var(--canvas-deep);
+  color: var(--ink-soft);
+  border-radius: 8px;
+}
+.documentInfo { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.documentInfo strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.documentInfo > span { font-size: 0.72rem; color: var(--muted); }
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 1.4rem 1.25rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.82rem;
+}
+.emptyState span { color: var(--muted); }
+.emptyState :global(.button) { margin-top: 0.65rem; }
+.runtimeBlock { padding: 0.3rem 1.25rem 1.1rem; }
+.runtimeTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+.runtimeBlock .textLink { margin-top: 0.85rem; }
+.smallLinkRow {
+  border-top: 1px solid var(--line-soft);
+  padding: 0.9rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.78rem;
+}
+.smallLinkRow span, .smallLinkRow a { display: inline-flex; align-items: center; gap: 0.45rem; }
+.smallLinkRow a { color: var(--accent); font-weight: 650; }
+.smallLinkRow a:hover { text-decoration: underline; }
+.availabilityRow {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.8rem 1.25rem;
+  border-top: 1px solid var(--line-soft);
+}
+.availabilityIcon { width: 32px; height: 32px; color: var(--ink-soft); background: var(--canvas-deep); }
+.availabilityRow div { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.availabilityRow strong { font-size: 0.8rem; font-weight: 650; }
+.availabilityRow small { color: var(--muted); font-size: 0.71rem; line-height: 1.4; }
+.bottomLink { border-top: 1px solid var(--line-soft); padding: 0.9rem 1.25rem; width: 100%; }
+.securityNote { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.72rem; }
+
+@media (max-width: 1100px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .sideColumn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 720px) {
+  .hero { align-items: flex-start; flex-direction: column; gap: 1rem; }
+  .summary { grid-template-columns: 1fr; }
+  .summaryItem + .summaryItem { border-left: 0; border-top: 1px solid var(--line-soft); }
+  .sideColumn { display: flex; }
+}
+@media (max-width: 520px) {
+  .heroActions { flex-wrap: wrap; }
+  .controlRow { flex-wrap: wrap; }
+  .controlContent { flex: 1 1 calc(100% - 60px); }
+  .rowAction { margin-left: 52px; }
+  .availabilityRow { flex-wrap: wrap; }
+  .availabilityRow div { flex-basis: calc(100% - 48px); }
+  .availabilityRow .statusPill { margin-left: 42px; }
+}
