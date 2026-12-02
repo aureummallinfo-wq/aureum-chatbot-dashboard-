@@ -75,6 +75,18 @@ describe("dashboard integration status", () => {
     expect(result.providers.find((provider) => provider.id === "dify")).toMatchObject({
       state: "offline", active: true,
     });
+    expect(result.providers.find((provider) => provider.id === "dify-knowledge")).toMatchObject({
+      state: "needs_setup", active: false,
+    });
     expect(JSON.stringify(result)).not.toContain("private connection failure");
+  });
+  it("marks partially configured optional knowledge as needing attention", async () => {
+    const result = await getIntegrationStatus({
+      environment: { NODE_ENV: "test", DIFY_ENABLED: "true", DIFY_KNOWLEDGE_API_KEY: "partial-secret" },
+      difyEngine: async () => { throw new Error("offline"); },
+    });
+    expect(result.providers.find((provider) => provider.id === "dify-knowledge")).toMatchObject({
+      state: "needs_setup", active: true,
+    });
   });
 });
