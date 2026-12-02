@@ -1,21 +1,14 @@
-import { DashboardShell, SectionHeading } from "@/components/dashboard-shell";
-import { WidgetCustomize } from "./widget-customize";
-import { WidgetEmbed } from "./widget-embed";
+import { DashboardShell } from "@/components/dashboard-shell";
+import { WidgetDashboard } from "./widget-dashboard";
 
 export const dynamic = "force-dynamic";
 
 export default function WidgetPage() {
   return (
     <DashboardShell active="widget">
-      <div className="pageContent">
-        <SectionHeading
-          eyebrow="Deploy"
-          title="Chat Widget"
-          description="Embed the Aureum chatbot on your website with a single script tag."
-        />
-        <WidgetCustomize />
-        <WidgetEmbed />
-      </div>
+      <main id="main-content" className="pageContent" tabIndex={-1}>
+        <WidgetDashboard />
+      </main>
     </DashboardShell>
   );
 }
