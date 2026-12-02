@@ -3,14 +3,18 @@ import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
 const publicPaths = ["/login", "/register", "/api/widget"];
+const publicAssets = new Set([
+  "/widget.js",
+  "/brand/aureum-mark-512.webp",
+  "/brand/aureum-mark-4096.webp",
+]);
 const encodedKey = new TextEncoder().encode(process.env.AUTH_SECRET);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // The public loader must be fetchable by a customer's website without a dashboard session.
-  // Match only the exact asset path; other dashboard routes remain protected.
-  if (pathname === "/widget.js" || publicPaths.some((p) => pathname.startsWith(p))) {
+  // Match public assets by exact path; other dashboard routes remain protected.
+  if (publicAssets.has(pathname) || publicPaths.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
 
