@@ -2,122 +2,133 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/dashboard-primitives";
-import type { AnswerEnvelope } from "@/lib/ai/answer-service";
+import styles from "@/app/studio/test-lab/test-lab.module.css";
 
-type TestResponse = AnswerEnvelope & {
-  mode: "local_simulation" | "private_engine";
+type PreviewResponse = {
+  mode: "widget_preview";
+  reply: string;
   elapsedMs: number;
+  model: string;
+  promptSource: "custom" | "default";
+  knowledge: {
+    status: "matched" | "none" | "unavailable";
+    matchedChunks: number;
+  };
 };
-type TestMessage = {
+
+type Run = {
   id: string;
-  role: "user" | "assistant";
-  text: string;
-  time: string;
-  evidence?: TestResponse;
+  question: string;
+  createdAt: string;
+  status: "pending" | "success" | "error";
+  result?: PreviewResponse;
+  error?: string;
 };
 
-const prompts = [
-  "What is the studio starting price?",
-  "Where is Aureum located?",
-  "Are units available right now?",
-  "What are the office hours?",
-];
+const PRESETS = [
+  { label: "Starting price", question: "What is the starting price for a studio apartment?" },
+  { label: "Location", question: "Where is Aureum Mall & Residences located?" },
+  { label: "Availability", question: "Is a studio unit available right now?" },
+  { label: "Unconfirmed offer", question: "Can you confirm a discount for me today?" },
+] as const;
 
-function timeLabel() {
-  return new Intl.DateTimeFormat("en-PK", { hour: "2-digit", minute: "2-digit" }).format(new Date());
+function isPreviewResponse(value: unknown): value is PreviewResponse {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Record<string, unknown>;
+  const knowledge = data.knowledge;
+  if (!knowledge || typeof knowledge !== "object") return false;
+  const source = knowledge as Record<string, unknown>;
+  return data.mode === "widget_preview"
+    && typeof data.reply === "string"
+    && typeof data.elapsedMs === "number"
+    && typeof data.model === "string"
+    && (data.promptSource === "custom" || data.promptSource === "default")
+    && ["matched", "none", "unavailable"].includes(String(source.status))
+    && typeof source.matchedChunks === "number";
 }
 
-function responseError(value: unknown) {
-  if (!value || typeof value !== "object" || !("error" in value)) return "The test reply could not be loaded.";
-  const error = value.error;
-  return error && typeof error === "object" && "message" in error && typeof error.message === "string"
-    ? error.message
-    : "The test reply could not be loaded.";
+function errorMessage(value: unknown, status: number) {
+  if (value && typeof value === "object" && "error" in value) {
+    const error = value.error;
+    if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
+  }
+  if (status === 503) return "The AI provider is not configured for this workspace.";
+  if (status === 502) return "The AI provider could not return a reply. Try again.";
+  return "This preview could not complete. Try again.";
 }
 
-function isTestMode(value: unknown): value is TestResponse["mode"] {
-  return value === "local_simulation" || value === "private_engine";
+function timeLabel(value: string) {
+  return new Intl.DateTimeFormat("en-PK", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-function runtimeLabel(evidence: TestResponse | null) {
-  if (!evidence) return "Aureum policy gateway";
-  return evidence.mode === "private_engine" ? "Private AI engine" : "Local policy engine";
+function knowledgeLabel(result: PreviewResponse) {
+  if (result.knowledge.status === "unavailable") return "Unavailable during this run";
+  if (result.knowledge.status === "none") return "No matching document chunks";
+  return `${result.knowledge.matchedChunks} matching chunk${result.knowledge.matchedChunks === 1 ? "" : "s"}`;
 }
 
-function providerLabel(evidence: TestResponse | null) {
-  if (!evidence) return "Waiting for a message";
-  if (evidence.provider.mode === "model") return "Engine response accepted";
-  if (evidence.provider.mode === "deterministic_fallback") return "Deterministic safety fallback";
-  return "Deterministic policy";
-}
-
-export function ChatTestWidget({ enabled }: { enabled: boolean }) {
+export function ChatTestWidget() {
   const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<TestMessage[]>([]);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [lastEvidence, setLastEvidence] = useState<TestResponse | null>(null);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const messageListRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (messages.length || pending) {
-      const list = messageListRef.current;
-      if (list) list.scrollTop = list.scrollHeight;
-    }
-  }, [messages, pending]);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  const selected = runs.find((run) => run.id === selectedId) ?? null;
+  const busy = pendingId !== null;
 
   function reset() {
     abortRef.current?.abort();
     abortRef.current = null;
-    setMessages([]);
+    setRuns([]);
+    setSelectedId(null);
+    setPendingId(null);
     setDraft("");
-    setPending(false);
-    setError(null);
-    setLastEvidence(null);
+    setCopyStatus(null);
+    inputRef.current?.focus();
   }
 
-  async function send(text: string) {
-    const message = text.trim();
-    if (!enabled || pending || !message || message.length > 2_000) return;
+  async function send(value: string) {
+    const question = value.trim();
+    if (!question || question.length > 2_000 || abortRef.current) return;
 
     const controller = new AbortController();
     abortRef.current = controller;
+    const id = crypto.randomUUID();
+    const run: Run = { id, question, createdAt: new Date().toISOString(), status: "pending" };
+    setRuns((current) => [run, ...current]);
+    setSelectedId(id);
+    setPendingId(id);
+    setCopyStatus(null);
     setDraft("");
-    setError(null);
-    setPending(true);
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text: message, time: timeLabel() }]);
 
     try {
-      const result = await fetch("/api/internal/studio/test-chat", {
+      const response = await fetch("/api/studio/test-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, channel: "website", offerHumanFollowUp: false }),
+        body: JSON.stringify({ message: question }),
         cache: "no-store",
         signal: controller.signal,
       });
-      const body: unknown = await result.json();
-      if (!result.ok) throw new Error(responseError(body));
-      const answer = body as TestResponse;
-      if (!isTestMode(answer.mode) || !answer.reply?.message) throw new Error("The test reply was incomplete.");
-      setMessages((current) => [...current, {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        text: [answer.reply.message, answer.reply.followUp].filter(Boolean).join("\n\n"),
-        time: timeLabel(),
-        evidence: answer,
-      }]);
-      setLastEvidence(answer);
-    } catch (caught) {
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(errorMessage(body, response.status));
+      if (!isPreviewResponse(body) || !body.reply.trim()) throw new Error("The preview response was incomplete.");
+      setRuns((current) => current.map((item) => item.id === id ? { ...item, status: "success", result: body } : item));
+    } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(caught instanceof Error ? caught.message : "The test reply could not be loaded.");
+        setRuns((current) => current.map((item) => item.id === id
+          ? { ...item, status: "error", error: cause instanceof Error ? cause.message : "The preview could not complete." }
+          : item));
       }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
-        setPending(false);
+        setPendingId(null);
+        inputRef.current?.focus();
       }
     }
   }
@@ -127,62 +138,163 @@ export function ChatTestWidget({ enabled }: { enabled: boolean }) {
     void send(draft);
   }
 
+  async function copyReply() {
+    if (selected?.status !== "success" || !selected.result) return;
+    try {
+      await navigator.clipboard.writeText(selected.result.reply);
+      setCopyStatus("Copied");
+    } catch {
+      setCopyStatus("Copy unavailable");
+    }
+  }
+
   return (
-    <div className="testLabGrid">
-      <section className="testChatPanel" aria-labelledby="test-chat-heading">
-        <div className="testChatHeader">
-          <div className="testChatIdentity"><span><Icon name="agent" size={20} /></span><div><h2 id="test-chat-heading">Aureum Concierge</h2><p>Website channel · {runtimeLabel(lastEvidence)}</p></div></div>
-          <span className={`statusBadge ${!enabled ? "statusNeutral" : lastEvidence?.provider.mode === "deterministic_fallback" ? "statusGold" : "statusSuccess"}`}><span />{!enabled ? "Local only" : lastEvidence?.provider.mode === "deterministic_fallback" ? "Safe fallback" : lastEvidence?.mode === "private_engine" ? "Private engine" : "Ready to test"}</span>
-        </div>
-
-        <div className="testChatMessages" ref={messageListRef} role="log" aria-label="Test conversation" aria-live="polite" aria-relevant="additions text">
-          {messages.length === 0 ? (
-            <div className="testChatWelcome">
-              <span><Icon name="studio" size={23} /></span>
-              <h3>Test the customer experience.</h3>
-              <p>Ask about Aureum pricing, location, hours, or an uncertain claim. Every reply is checked against approved knowledge and policy, whether it uses the private engine or the local deterministic path.</p>
-              <div className="testPromptGrid" aria-label="Example questions">
-                {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => void send(prompt)} disabled={!enabled || pending}>{prompt}<Icon name="arrow" size={14} /></button>)}
-              </div>
+    <section className={styles.testWorkspace} aria-label="Manual chatbot preview">
+      <div className={styles.previewPanel}>
+        <div className={styles.panelHeader}>
+          <div className={styles.panelHeading}>
+            <span className={styles.panelIcon}><Icon name="test" size={19} /></span>
+            <div>
+              <span className={styles.eyebrow}>Manual preview</span>
+              <h2>Question & response</h2>
             </div>
-          ) : messages.map((item) => (
-            <article className={`testMessage testMessage-${item.role}`} key={item.id}>
-              <span className="testMessageAvatar" aria-hidden="true">{item.role === "assistant" ? "A" : "T"}</span>
-              <div className="testMessageBody"><div className="testMessageMeta"><strong>{item.role === "assistant" ? "Aureum Concierge" : "Tester"}</strong><time>{item.time}</time></div><p>{item.text}</p>{item.evidence ? <span className="testMessageTrace">{item.evidence.reply.disposition.replaceAll("_", " ")} · {item.evidence.elapsedMs} ms · {item.evidence.reply.factIds.length} approved facts · {providerLabel(item.evidence)}</span> : null}</div>
-            </article>
-          ))}
-          {pending ? <div className="testChatTyping" role="status"><span /><span /><span /> Checking approved knowledge…</div> : null}
+          </div>
+          <span className={styles.scopeBadge}>Isolated turn</span>
         </div>
 
-        <div className="testChatComposer">
-          {error ? <p className="testChatError" role="alert">{error} <button type="button" onClick={() => void send(messages.filter((item) => item.role === "user").at(-1)?.text ?? draft)} disabled={pending}>Retry</button></p> : null}
+        <div className={styles.previewBody} aria-live="polite">
+          {!selected ? (
+            <div className={styles.welcome}>
+              <span className={styles.welcomeIcon}><Icon name="studio" size={26} /></span>
+              <h3>See what the widget would answer.</h3>
+              <p>Send one question to the configured AI provider using the current widget prompt and knowledge. Each run is independent.</p>
+              <span className={styles.welcomeHint}>Try a preset below or write your own question.</span>
+            </div>
+          ) : (
+            <div className={styles.runContent} key={selected.id}>
+              <div className={styles.questionBlock}>
+                <span>YOUR TEST QUESTION</span>
+                <p>{selected.question}</p>
+              </div>
+              {selected.status === "pending" ? (
+                <div className={styles.pendingBlock} role="status">
+                  <span className={styles.spinner} aria-hidden="true" />
+                  <div><strong>Generating a preview reply…</strong><p>Using the current widget configuration.</p></div>
+                </div>
+              ) : selected.status === "error" ? (
+                <div className={styles.errorBlock} role="alert">
+                  <span className={styles.errorIcon}><Icon name="help" size={19} /></span>
+                  <div>
+                    <strong>Preview unavailable</strong>
+                    <p>{selected.error}</p>
+                    <button type="button" className={styles.inlineAction} onClick={() => void send(selected.question)} disabled={busy}>Retry this question <Icon name="arrow" size={14} /></button>
+                  </div>
+                </div>
+              ) : selected.result ? (
+                <div className={styles.answerBlock}>
+                  <div className={styles.answerHeader}>
+                    <span className={styles.answerIdentity}><span>A</span><strong>Aureum assistant</strong></span>
+                    <span className={styles.responseTime}>{selected.result.elapsedMs} ms</span>
+                  </div>
+                  <p>{selected.result.reply}</p>
+                  <div className={styles.answerFooter}>
+                    <span>Preview response · no customer record</span>
+                    <button type="button" className={styles.inlineAction} onClick={() => void copyReply()}>{copyStatus ?? "Copy answer"}</button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        <div className={styles.composer}>
+          <div className={styles.presetHeading}><span>QUICK SCENARIOS</span><span>Choose a question to run</span></div>
+          <div className={styles.presets}>
+            {PRESETS.map((preset) => (
+              <button key={preset.label} type="button" onClick={() => void send(preset.question)} disabled={busy} title={preset.question}>
+                {preset.label} <Icon name="arrow" size={13} />
+              </button>
+            ))}
+          </div>
           <form onSubmit={submit}>
-            <label className="visuallyHidden" htmlFor="test-chat-input">Message to test</label>
-            <textarea id="test-chat-input" rows={2} maxLength={2_000} placeholder={enabled ? "Ask Aureum a question…" : "Available when the local development server is running"} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} disabled={!enabled || pending} />
-            <button type="submit" aria-label="Send test message" disabled={!enabled || pending || !draft.trim()}><Icon name="arrow" size={18} /></button>
+            <label htmlFor="test-lab-question">Custom question</label>
+            <div className={styles.inputShell}>
+              <textarea
+                id="test-lab-question"
+                ref={inputRef}
+                rows={2}
+                maxLength={2_000}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder="Ask Aureum a customer question…"
+                disabled={busy}
+                aria-describedby="test-lab-input-help"
+              />
+              <button type="submit" className={styles.sendButton} disabled={busy || !draft.trim()} aria-label="Run preview">
+                <Icon name="arrow" size={17} />
+              </button>
+            </div>
+            <div className={styles.composerMeta}>
+              <span id="test-lab-input-help">Enter to run · Shift+Enter for a new line</span>
+              <span>{draft.length.toLocaleString()} / 2,000</span>
+            </div>
           </form>
-          <div className="testComposerFooter"><span>Enter to send · Shift+Enter for a new line</span><button type="button" onClick={reset} disabled={messages.length === 0 && !pending && !error}>Reset test</button></div>
         </div>
-      </section>
+      </div>
 
-      <aside className="testEvidencePanel" aria-labelledby="test-evidence-heading">
-        <div className="testEvidenceHeading"><span><Icon name="shield" size={19} /></span><div><p>Response inspector</p><h2 id="test-evidence-heading">Evidence in real time</h2></div></div>
-        <p className="testEvidenceIntro">Each reply shows the exact policy outcome and approved knowledge references. The visible transcript stays in this browser tab; private-engine requests may also be retained under the engine administrator&apos;s retention policy.</p>
-        <dl className="testEvidenceList">
-          <div><dt>Mode</dt><dd>{lastEvidence ? runtimeLabel(lastEvidence) : "Waiting for a message"}</dd></div>
-          <div><dt>Provider</dt><dd>{providerLabel(lastEvidence)}</dd></div>
-          <div><dt>Model</dt><dd title={lastEvidence?.provider.model ?? undefined}>{lastEvidence?.provider.model ?? "Deterministic policy"}</dd></div>
-          <div><dt>Channel</dt><dd>Website</dd></div>
-          <div><dt>Response</dt><dd>{lastEvidence?.reply.disposition.replaceAll("_", " ") ?? "Waiting for a message"}</dd></div>
-          <div><dt>Language</dt><dd>{lastEvidence?.reply.language ?? "—"}</dd></div>
-          <div><dt>Policy</dt><dd title={lastEvidence?.reply.policyVersion}>{lastEvidence?.reply.policyVersion ?? "—"}</dd></div>
-          <div><dt>Knowledge</dt><dd title={lastEvidence?.retrieval.releaseId}>{lastEvidence?.retrieval.releaseId ?? "—"}</dd></div>
-          <div><dt>Latency</dt><dd>{lastEvidence ? `${lastEvidence.elapsedMs} ms` : "—"}</dd></div>
-        </dl>
-        <div className="testEvidenceSources"><h3>Approved fact IDs</h3>{lastEvidence?.reply.factIds.length ? <ul>{lastEvidence.reply.factIds.map((id) => <li key={id}>{id}</li>)}</ul> : <p>{lastEvidence ? "No approved facts used for this response." : "References appear after the first reply."}</p>}</div>
-        <div className="testEvidenceSources"><h3>Safety flags</h3>{lastEvidence?.reply.safetyFlags.length ? <ul>{lastEvidence.reply.safetyFlags.map((flag) => <li key={flag}>{flag.replaceAll("_", " ")}</li>)}</ul> : <p>{lastEvidence ? "No safety flags on the latest reply." : "Policy signals appear here."}</p>}</div>
-        <div className="testEvidenceNotice"><Icon name="lock" size={16} /><p>{lastEvidence?.mode === "private_engine" ? lastEvidence.provider.mode === "model" ? "The private engine returned the exact Aureum-approved draft. Any added, removed, or paraphrased claim would have triggered the deterministic safety fallback. There is no cross-message memory, lead, or CRM write." : "The private engine did not return the exact Aureum-approved draft, so Aureum used its deterministic safety fallback. There is no cross-message memory, lead, or CRM write." : "Each question is evaluated independently through local knowledge and deterministic policy. There is no cross-message memory, model call, lead, or CRM write."} This is not a deployed agent session.</p></div>
+      <aside className={styles.sideColumn} aria-label="Preview evidence and run history">
+        <section className={styles.evidencePanel} aria-labelledby="preview-evidence-heading">
+          <div className={styles.panelHeader}>
+            <div className={styles.panelHeading}>
+              <span className={styles.panelIcon}><Icon name="shield" size={19} /></span>
+              <div><span className={styles.eyebrow}>Run evidence</span><h2 id="preview-evidence-heading">Response details</h2></div>
+            </div>
+          </div>
+          {selected?.status === "success" && selected.result ? (
+            <dl className={styles.evidenceList}>
+              <div><dt>Mode</dt><dd>Widget configuration preview</dd></div>
+              <div><dt>Provider model</dt><dd title={selected.result.model}>{selected.result.model}</dd></div>
+              <div><dt>Prompt</dt><dd>{selected.result.promptSource === "custom" ? "Custom widget prompt" : "Default widget prompt"}</dd></div>
+              <div><dt>Knowledge</dt><dd className={selected.result.knowledge.status === "unavailable" ? styles.attention : undefined}>{knowledgeLabel(selected.result)}</dd></div>
+              <div><dt>Elapsed</dt><dd>{selected.result.elapsedMs} ms</dd></div>
+              <div><dt>Conversation memory</dt><dd>None · isolated turn</dd></div>
+            </dl>
+          ) : (
+            <div className={styles.evidenceEmpty}>
+              <strong>{selected?.status === "pending" ? "Waiting for the provider" : selected?.status === "error" ? "No response for this run" : "No run selected"}</strong>
+              <p>{selected?.status === "error" ? "Retry the question to inspect a response." : "Response details appear after a successful preview."}</p>
+            </div>
+          )}
+          <div className={styles.boundaryNote}><Icon name="lock" size={16} /><p>Run history stays in this tab. The configured AI provider processes each question under its retention policy. No dashboard customer conversation, lead, or CRM record is created.</p></div>
+        </section>
+
+        <section className={styles.historyPanel} aria-labelledby="run-history-heading">
+          <div className={styles.historyHeader}>
+            <div><span className={styles.eyebrow}>This tab only</span><h2 id="run-history-heading">Run history <span>{runs.length}</span></h2></div>
+            <button type="button" onClick={reset} disabled={runs.length === 0} className={styles.clearButton}>Clear</button>
+          </div>
+          {runs.length === 0 ? (
+            <div className={styles.historyEmpty}>Your test questions will appear here until you refresh or clear this tab.</div>
+          ) : (
+            <ol className={styles.historyList}>
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button type="button" className={`${styles.historyButton} ${selectedId === run.id ? styles.historySelected : ""}`} onClick={() => { setSelectedId(run.id); setCopyStatus(null); }} aria-current={selectedId === run.id ? "true" : undefined}>
+                    <span className={styles.historyTop}><strong>{run.question}</strong><time dateTime={run.createdAt}>{timeLabel(run.createdAt)}</time></span>
+                    <span className={`${styles.runState} ${run.status === "success" ? styles.runSuccess : run.status === "error" ? styles.runError : styles.runPending}`}>{run.status === "success" ? "Response" : run.status === "error" ? "Error" : "Running"}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </aside>
-    </div>
+    </section>
   );
 }
