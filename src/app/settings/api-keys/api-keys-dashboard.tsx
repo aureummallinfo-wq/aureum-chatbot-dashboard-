@@ -166,11 +166,11 @@ export function ApiKeysDashboard() {
         <div>
           <PageEyebrow>Integrations</PageEyebrow>
           <h1>Provider connections</h1>
-          <p>See which AI and voice services are configured for this deployment. Credentials stay on the server.</p>
+          <p>See which AI and voice services are configured for this shared deployment. Credentials stay on the server.</p>
         </div>
-        <a className={styles.environmentAction} href={ENVIRONMENT_URL} target="_blank" rel="noopener noreferrer">
-          Manage environment <Icon name="arrow" size={16} />
-        </a>
+        {report ? <a className={styles.environmentAction} href={ENVIRONMENT_URL} target="_blank" rel="noopener noreferrer">
+          Deployment settings <Icon name="arrow" size={16} />
+        </a> : null}
       </header>
 
       {error ? (
@@ -227,7 +227,7 @@ export function ApiKeysDashboard() {
 
           <div className={styles.resultLine}>
             <span>{visible.length} of {providers.length} providers</span>
-            <span>Checked {checkedTime(report.checkedAt)}</span>
+            <span>Shared deployment · Checked {checkedTime(report.checkedAt)}</span>
           </div>
 
           {visible.length ? (
