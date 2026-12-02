@@ -22,6 +22,7 @@ export function createWidgetAnalyticsStore(sql: SqlExecutor): WidgetAnalyticsSto
              COUNT(DISTINCT c.id) FILTER (WHERE m.role = 'assistant') AS answered_started
            FROM chatbot_widget_conversations AS c
            LEFT JOIN chatbot_widget_messages AS m ON m.conversation_id = c.id
+             AND m.created_at < $3::timestamptz
            WHERE c.workspace_id = $1
              AND c.created_at >= $2::timestamptz
              AND c.created_at < $3::timestamptz
