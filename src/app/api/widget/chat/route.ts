@@ -1,6 +1,6 @@
 import { getWorkspaceByPublicKey, createConversation, getConversation, getConversationMessages, storeMessage, ensureWidgetTablesOnce } from "@/lib/widget/db";
 import { corsResponse, corsJsonResponse, corsOptionsResponse } from "@/lib/widget/cors";
-import { ensureKnowledgeTablesOnce, searchChunks } from "@/lib/knowledge/db";
+import { buildWidgetAnswerContext, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   messages.push({ role: "user", content: message });
 
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+  const model = widgetModelFromEnvironment();
 
   if (!apiKey) {
     return errorJson(503, "ai_not_configured", "AI provider is not configured.");
@@ -73,27 +73,7 @@ export async function POST(request: Request) {
   // Store user message fire-and-forget (don't block stream)
   storeMessage(convId, "user", message).catch(() => {});
 
-  // RAG: search knowledge base for relevant context
-  let knowledgeContext = "";
-  try {
-    await ensureKnowledgeTablesOnce();
-    const relevantChunks = await searchChunks(workspace.id, message, 5);
-    if (relevantChunks.length > 0) {
-      knowledgeContext = "\n\nRelevant knowledge base context:\n" +
-        relevantChunks.map((c) => `---\n${c.content}`).join("\n") + "\n---";
-    }
-  } catch {
-    // Knowledge search failed — continue without it
-  }
-
-  const customPrompt = workspace.widget_system_prompt?.trim();
-  const basePrompt = customPrompt
-    ? `${customPrompt}\n\nYour name is ${workspace.widget_bot_name}. You work for ${workspace.name}.`
-    : `You are ${workspace.widget_bot_name}, a helpful customer assistant for ${workspace.name}. Be concise, friendly, and helpful. If you don't know the answer, say so honestly.`;
-
-  const systemPrompt = knowledgeContext
-    ? `${basePrompt}\n\nUse the following knowledge base information to answer questions accurately. Only use facts from the knowledge base — do not make up information.${knowledgeContext}`
-    : basePrompt;
+  const { systemPrompt } = await buildWidgetAnswerContext(workspace, message);
 
   const openaiBody = JSON.stringify({
     model,
