@@ -264,9 +264,8 @@
 
   function bestTextColor(hex) {
     var surface = relativeLuminance(hex);
-    var navy = relativeLuminance("#172033");
-    return 1.05 / (surface + 0.05) >= (surface + 0.05) / (navy + 0.05)
-      ? "#ffffff" : "#172033";
+    return 1.05 / (surface + 0.05) >= (surface + 0.05) / 0.05
+      ? "#ffffff" : "#000000";
   }
 
   function getStyles() {
