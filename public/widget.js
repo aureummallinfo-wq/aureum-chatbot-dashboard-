@@ -110,7 +110,7 @@
         if (data.error) throw new Error("Configuration unavailable");
         config = data;
         botNameEl.textContent = data.botName || "Aureum concierge";
-        statusEl.textContent = "Ready to chat";
+        statusEl.textContent = "Ask about Aureum";
         inputEl.disabled = false;
         avatarEl.textContent = (data.botName || "A").charAt(0).toUpperCase();
         if (data.primaryColor) {
@@ -219,7 +219,7 @@
                   return;
                 } else if (data.type === "done") {
                   completed = true;
-                  statusEl.textContent = "Ready to chat";
+                  statusEl.textContent = "Ask about Aureum";
                   finish();
                   return;
                 }
