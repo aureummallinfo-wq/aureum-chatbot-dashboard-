@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon, PageEyebrow } from "@/components/dashboard-primitives";
 import styles from "./settings.module.css";
@@ -78,6 +79,7 @@ function joinedLabel(date: string): string {
 }
 
 export function SettingsDashboard() {
+  const router = useRouter();
   const [data, setData] = useState<SettingsData | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
   const [profileName, setProfileName] = useState("");
@@ -105,6 +107,7 @@ export function SettingsDashboard() {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
+        setData(null);
         setLoadError(isRecord(error) && typeof error.message === "string"
           ? { status: typeof error.status === "number" ? error.status : 0, message: error.message }
           : { status: 0, message: "Settings could not be loaded. Check your connection and try again." });
@@ -158,7 +161,15 @@ export function SettingsDashboard() {
         setProfileName(updated.name);
       }
       setSuccess(section);
+      router.refresh();
     } catch (error: unknown) {
+      if (isRecord(error) && (error.status === 401 || error.status === 403)) {
+        if (typeof error.message === "string") setSaveErrors((previous) => ({ ...previous, [section]: error.message as string }));
+        setLoading(true);
+        setData(null);
+        setRetry((value) => value + 1);
+        return;
+      }
       const message = isRecord(error) && typeof error.message === "string" ? error.message : "Changes could not be saved. Try again.";
       setSaveErrors((previous) => ({ ...previous, [section]: message }));
     } finally {
@@ -191,7 +202,7 @@ export function SettingsDashboard() {
           <p>{loadError.message}</p>
           <div className={styles.stateActions}>
             {loadError.status === 401 && <Link className={styles.primaryButton} href="/login">Sign in</Link>}
-            <button type="button" className={styles.secondaryButton} onClick={() => { setLoading(true); setLoadError(null); setRetry((value) => value + 1); }}>Try again</button>
+            <button type="button" className={styles.secondaryButton} onClick={() => { setLoading(true); setLoadError(null); setData(null); setRetry((value) => value + 1); }}>Try again</button>
           </div>
         </div>
       )}
