@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { sameDashboardOrigin } from "@/lib/auth/origin";
 import { ensureKnowledgeTablesOnce, insertDocument, insertChunks, markDocumentError } from "@/lib/knowledge/db";
 import { chunkText, extractTitle, extractCategory } from "@/lib/knowledge/chunker";
 
@@ -22,6 +23,12 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session?.workspaceId) {
     return errorResponse(401, "Not authenticated or no workspace.");
+  }
+  if (session.role !== "owner" && session.role !== "admin") {
+    return errorResponse(403, "Workspace admin access is required.");
+  }
+  if (!sameDashboardOrigin(request)) {
+    return errorResponse(403, "This request origin is not allowed.");
   }
 
   await ensureKnowledgeTablesOnce();

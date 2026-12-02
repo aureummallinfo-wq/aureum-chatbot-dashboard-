@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { getSession } from "./session";
+import { redirect } from "next/navigation";
+import { getIdentitySession, getSession } from "./session";
 import { getWorkspaceById, type Workspace } from "./db";
 
 export const getWorkspace = cache(async function getWorkspace(): Promise<{
@@ -11,12 +12,13 @@ export const getWorkspace = cache(async function getWorkspace(): Promise<{
 }> {
   const session = await getSession();
   if (!session) {
-    throw new Error("Not authenticated");
+    const identity = await getIdentitySession();
+    redirect(identity ? "/workspaces" : "/login");
   }
 
   const workspace = await getWorkspaceById(session.workspaceId);
   if (!workspace) {
-    throw new Error("Workspace not found");
+    redirect("/workspaces");
   }
 
   return {

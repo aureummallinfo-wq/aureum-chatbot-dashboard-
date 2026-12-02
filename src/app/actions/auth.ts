@@ -14,8 +14,8 @@ import {
   ensureAuthTables,
   createWorkspace,
   addWorkspaceMember,
-  setUserWorkspace,
   getUserWorkspaceId,
+  getCurrentWorkspaceMembership,
 } from "@/lib/auth/db";
 
 export async function signup(
@@ -46,7 +46,7 @@ export async function signup(
   const user = await createUser(name, email, passwordHash, workspace.id);
   await addWorkspaceMember(user.id, workspace.id, "owner");
 
-  await createSession(user.id, user.role, workspace.id);
+  await createSession(user.id, "owner", workspace.id);
   redirect("/");
 }
 
@@ -64,6 +64,11 @@ export async function login(
   }
 
   const { email, password } = validatedFields.data;
+  const requestedNext = formData.get("next");
+  const inviteNext = typeof requestedNext === "string" &&
+    /^\/invite\/aui_[A-Za-z0-9_-]{40,80}$/.test(requestedNext)
+      ? requestedNext
+      : null;
 
   await ensureAuthTables();
 
@@ -77,13 +82,24 @@ export async function login(
     return { message: "Invalid email or password." };
   }
 
-  const workspaceId = user.workspace_id ?? (await getUserWorkspaceId(user.id));
-  if (!workspaceId) {
-    return { message: "No workspace found for this account." };
+  let membership = user.workspace_id
+    ? await getCurrentWorkspaceMembership(user.id, user.workspace_id)
+    : null;
+  if (!membership) {
+    const fallbackId = await getUserWorkspaceId(user.id);
+    membership = fallbackId
+      ? await getCurrentWorkspaceMembership(user.id, fallbackId)
+      : null;
+  }
+  if (!membership) {
+    if (!inviteNext) return { message: "No workspace found for this account." };
+    // A signed identity can redeem an invitation without granting workspace access.
+    await createSession(user.id, "", "");
+    return redirect(inviteNext);
   }
 
-  await createSession(user.id, user.role, workspaceId);
-  redirect("/");
+  await createSession(user.id, membership.role, membership.workspaceId);
+  redirect(inviteNext ?? "/");
 }
 
 export async function logout() {

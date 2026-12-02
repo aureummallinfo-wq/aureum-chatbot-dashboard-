@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { sameDashboardOrigin } from "@/lib/auth/origin";
 import { ensureKnowledgeTablesOnce, listDocuments, deleteDocument } from "@/lib/knowledge/db";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,12 @@ export async function DELETE(request: Request) {
   const session = await getSession();
   if (!session?.workspaceId) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
+  }
+  if (session.role !== "owner" && session.role !== "admin") {
+    return NextResponse.json({ error: "Workspace admin access is required." }, { status: 403 });
+  }
+  if (!sameDashboardOrigin(request)) {
+    return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
   }
 
   let body: { documentId?: string };
