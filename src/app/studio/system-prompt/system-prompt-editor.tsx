@@ -54,8 +54,13 @@ export function SystemPromptEditor() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadPrompt(controller.signal);
-    return () => controller.abort();
+    const timeout = window.setTimeout(() => {
+      void loadPrompt(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [loadPrompt]);
 
   const dirty = savedPrompt !== null && prompt.trim() !== savedPrompt;
