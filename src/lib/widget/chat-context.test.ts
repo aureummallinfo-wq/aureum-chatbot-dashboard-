@@ -50,7 +50,7 @@ describe("shared widget answer context", () => {
   });
 
   it("uses the live widget model name and fallback", () => {
-    expect(widgetModelFromEnvironment({ OPENAI_MODEL: " configured-model " } as NodeJS.ProcessEnv)).toBe("configured-model");
-    expect(widgetModelFromEnvironment({} as NodeJS.ProcessEnv)).toBe("gpt-4o-mini");
+    expect(widgetModelFromEnvironment({ NODE_ENV: "test", OPENAI_MODEL: " configured-model " } as NodeJS.ProcessEnv)).toBe("configured-model");
+    expect(widgetModelFromEnvironment({ NODE_ENV: "test" } as NodeJS.ProcessEnv)).toBe("gpt-4o-mini");
   });
 });
