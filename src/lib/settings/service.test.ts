@@ -83,4 +83,7 @@ describe("workspace member authorization", () => {
     query.mockResolvedValueOnce([]);
     expect(await updateWorkspaceName("ws-1", "member-1", "New name")).toBeNull();
     const [sql, args] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain("viewer.role IN ('owner', 
+    expect(sql).toContain("viewer.role IN ('owner', 'admin')");
+    expect(args).toEqual(["ws-1", "member-1", "New name"]);
+  });
+});
