@@ -8,7 +8,7 @@ export function BrandMark() {
   const [failed, setFailed] = useState(false);
 
   return (
-    <span className="brandMonogram brandMark" aria-hidden="true">
+    <span className={`brandMonogram brandMark${loaded ? " brandMarkLoaded" : ""}`} aria-hidden="true">
       {!loaded && <span>A</span>}
       {!failed && (
         <Image

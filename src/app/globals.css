@@ -168,6 +168,7 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
   position: relative;
   overflow: hidden;
 }
+.brandMarkLoaded { background: transparent; }
 .brandMarkImage { border-radius: inherit; object-fit: cover; opacity: 0; }
 .brandMarkImageLoaded { opacity: 1; }
 
