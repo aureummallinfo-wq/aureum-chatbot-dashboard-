@@ -110,15 +110,37 @@ describe("isolated Test Lab widget preview", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("rejects oversized, malformed, and originless requests before reading workspace data", async () => {
+    const oversized = await POST(request("ignored", {
+      body: JSON.stringify({ message: "x".repeat(9_000) }),
+    }));
+    expect(oversized.status).toBe(413);
+
+    const malformed = await POST(request("ignored", { body: "{invalid" }));
+    expect(malformed.status).toBe(400);
+
+    const originless = await POST(new Request(`${origin}/api/studio/test-chat`, {
+      method: "POST",
+      headers: { Host: "dashboard.test", "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Hello" }),
+    }));
+    expect(originless.status).toBe(403);
+    expect(query).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("reports unavailable configuration and provider failures without a fake answer", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     expect((await POST(request("Hello"))).status).toBe(503);
     expect(fetch).not.toHaveBeenCalled();
 
     vi.stubEnv("OPENAI_API_KEY", "test-provider-key");
-    vi.mocked(fetch).mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("SECRET upstream response with credential", { status: 500 }));
     const providerFailure = await POST(request("Hello"));
     expect(providerFailure.status).toBe(502);
-    expect(await providerFailure.json()).toMatchObject({ error: { code: "provider_failed" } });
+    const errorBody = await providerFailure.json();
+    expect(errorBody).toMatchObject({ error: { code: "provider_failed" } });
+    expect(JSON.stringify(errorBody)).not.toContain("SECRET upstream response");
+    expect(JSON.stringify(errorBody)).not.toContain("test-provider-key");
   });
 });
