@@ -10,10 +10,13 @@ export const activityActions = [
   "widget.prompt.updated",
   "knowledge.document.ready",
   "knowledge.document.deleted",
+  "api_key.created",
+  "api_key.rotated",
+  "api_key.revoked",
 ] as const;
 
 export const activityResources = [
-  "invitation", "member", "workspace", "profile", "widget", "knowledge_document",
+  "invitation", "member", "workspace", "profile", "widget", "knowledge_document", "workspace_token",
 ] as const;
 
 export type ActivityAction = (typeof activityActions)[number];
