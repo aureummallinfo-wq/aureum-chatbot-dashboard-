@@ -231,9 +231,12 @@ export function ConversationsDashboard() {
   }, [lastRole, query, sortOrder]);
 
   useEffect(() => {
-    void loadConversations();
+    const initial = window.setTimeout(() => void loadConversations(), 0);
     const interval = window.setInterval(() => void loadConversations({ quiet: true }), 30_000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
   }, [loadConversations]);
 
   useEffect(() => {
