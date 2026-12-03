@@ -149,6 +149,7 @@ export async function POST(request: Request) {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
     });
     if (!upstream.ok) {
+      await upstream.body?.cancel().catch(() => {});
       return error(502, "provider_failed", "The widget AI provider could not complete this test.");
     }
     const payload: unknown = await boundedProviderJson(upstream);
