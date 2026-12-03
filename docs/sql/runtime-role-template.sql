@@ -89,6 +89,11 @@ REVOKE ALL ON TABLE chatbot_workspace_activity FROM PUBLIC;
 REVOKE ALL ON TABLE chatbot_workspace_activity FROM :"chatbot_runtime_role";
 GRANT SELECT, INSERT ON TABLE chatbot_workspace_activity TO :"chatbot_runtime_role";
 
+-- Workspace API tokens (0011). Raw tokens are never stored. No DELETE privilege.
+REVOKE ALL ON TABLE chatbot_workspace_tokens FROM PUBLIC;
+REVOKE ALL ON TABLE chatbot_workspace_tokens FROM :"chatbot_runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE chatbot_workspace_tokens TO :"chatbot_runtime_role";
+
 -- Widget tables (0008)
 GRANT SELECT, INSERT, UPDATE ON TABLE
   chatbot_widget_conversations,

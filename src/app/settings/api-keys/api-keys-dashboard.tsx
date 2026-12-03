@@ -85,7 +85,7 @@ function checkedTime(value: string) {
   }).format(date) + " PKT";
 }
 
-export function ApiKeysDashboard() {
+export function ApiKeysDashboard({ embedded = false }: { embedded?: boolean }) {
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
@@ -164,8 +164,8 @@ export function ApiKeysDashboard() {
     <div className={styles.page}>
       <header className={styles.hero}>
         <div>
-          <PageEyebrow>Integrations</PageEyebrow>
-          <h1>Provider connections</h1>
+          <PageEyebrow>{embedded ? "DEPLOYMENT INTEGRATIONS" : "Integrations"}</PageEyebrow>
+          {embedded ? <h2>Provider connections</h2> : <h1>Provider connections</h1>}
           <p>See which AI and voice services are configured for this shared deployment. Credentials stay on the server.</p>
         </div>
         {report ? <a className={styles.environmentAction} href={ENVIRONMENT_URL} target="_blank" rel="noopener noreferrer">

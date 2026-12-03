@@ -76,6 +76,31 @@ describe("Team access", () => {
   });
 });
 
+describe("team access removes old token authority", () => {
+  it("rotates the membership epoch and atomically revokes all creator tokens on downgrade", async () => {
+    query.mockResolvedValueOnce([{ id: "admin-1", name: "Admin", email: "admin@example.com", role: "member", joined_at: "2026-12-01" }]);
+    expect(await changeTeamMemberRole("workspace-a", "owner-1", "admin-1", "member"))
+      .toMatchObject({ role: "member" });
+    const [sql] = query.mock.calls[0] as [string];
+    expect(sql).toContain("token_epoch = CASE WHEN $4");
+    expect(sql).toContain("gen_random_uuid()");
+    expect(sql).toContain("token.created_by = $3 AND token.revoked_at IS NULL");
+    expect(sql).toContain("EXISTS (SELECT 1 FROM changed WHERE role = 'member')");
+    expect(sql).toContain("'api_key.revoked', 'workspace_token'");
+    expect(sql).toContain("SELECT count(*) FROM logged_tokens");
+  });
+
+  it("revokes creator tokens with audit rows in the same member removal statement", async () => {
+    query.mockResolvedValueOnce([{ user_id: "admin-1" }]);
+    expect(await removeTeamMember("workspace-a", "owner-1", "admin-1")).toBe(true);
+    const [sql] = query.mock.calls[0] as [string];
+    expect(sql).toContain("DELETE FROM chatbot_workspace_members");
+    expect(sql).toContain("token.created_by = $3 AND token.revoked_at IS NULL");
+    expect(sql).toContain("'api_key.revoked', 'workspace_token'");
+    expect(sql).toContain("SELECT count(*) FROM logged_tokens");
+  });
+});
+
 describe("idempotent role changes", () => {
   it("returns the current authorized member row without creating an event", async () => {
     query.mockResolvedValueOnce([])
