@@ -54,6 +54,8 @@ describe("workspace knowledge publishing", () => {
     query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     expect(await getReviewDocument(draft.documentId, draft.workspaceId, draft.actorUserId)).toBeNull();
     expect(await listReviewEvents(draft.workspaceId, draft.documentId, draft.actorUserId)).toEqual([]);
+    expect(query.mock.calls[1][0]).toContain("u.name AS actor_name");
+    expect(query.mock.calls[1][0]).toContain("JOIN chatbot_users u ON u.id = e.actor_user_id");
     for (const call of query.mock.calls) {
       expect(call[0]).toContain("chatbot_workspace_members");
       expect(call[0]).toContain("actor.role IN ('owner', 'admin')");

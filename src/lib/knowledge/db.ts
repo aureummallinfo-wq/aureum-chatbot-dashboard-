@@ -33,6 +33,7 @@ export type KnowledgeReviewEvent = {
   workspace_id: string;
   document_id: string;
   actor_user_id: string;
+  actor_name: string;
   action: KnowledgeReviewAction;
   note: string | null;
   created_at: string;
@@ -195,8 +196,10 @@ export async function listReviewEvents(
   const db = getSqlExecutor();
   return (await db.query(
     [
-      "SELECT e.id, e.workspace_id, e.document_id, e.actor_user_id, e.action, e.note, e.created_at",
+      "SELECT e.id, e.workspace_id, e.document_id, e.actor_user_id, u.name AS actor_name,",
+      "e.action, e.note, e.created_at",
       "FROM chatbot_knowledge_review_events e",
+      "JOIN chatbot_users u ON u.id = e.actor_user_id",
       "WHERE e.workspace_id = $1 AND e.document_id = $2",
       "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor",
       " WHERE actor.workspace_id = e.workspace_id AND actor.user_id = $3",
