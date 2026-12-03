@@ -104,10 +104,10 @@ describe("POST lead-bound widget chat", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("does not claim a turn when provider configuration is missing", async () => {
+  it("consumes a bounded attempt before reporting missing provider configuration", async () => {
     delete process.env.OPENAI_API_KEY;
     expect((await POST(request())).status).toBe(503);
-    expect(claimWidgetTurn).not.toHaveBeenCalled();
+    expect(claimWidgetTurn).toHaveBeenCalledOnce();
     expect(storeMessage).not.toHaveBeenCalled();
   });
 
@@ -117,6 +117,7 @@ describe("POST lead-bound widget chat", () => {
     expect(cooldown.status).toBe(429);
     expect((await cooldown.json()).error.code).toBe("cooldown");
     expect(cooldown.headers.get("Retry-After")).toBe("3");
+    expect(buildWidgetAnswerContext).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("upstream error", { status: 502 })));
     expect((await POST(request())).status).toBe(502);
@@ -218,7 +219,7 @@ describe("POST lead-bound widget chat", () => {
     expect(result.status).toBe(200);
     const body = await result.text();
     expect(body).not.toContain("999");
-    expect(body).toContain("can't check");
+    expect(body).toContain("don't have enough information");
     const payload = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
     expect(payload.stream).toBe(false);
     expect(getRecentConversationMessages).toHaveBeenCalledWith(conversationId, 20);
@@ -231,7 +232,7 @@ describe("POST lead-bound widget chat", () => {
     });
     const result = await POST(request({ locale: "ur" }));
     expect(result.status).toBe(200);
-    expect(await result.text()).toContain("دستیاب معلومات");
+    expect(await result.text()).toContain("کافی معلومات");
     expect(await vi.mocked(storeMessage).mock.calls[1][2]).not.toBe("Aureum reply");
   });
 

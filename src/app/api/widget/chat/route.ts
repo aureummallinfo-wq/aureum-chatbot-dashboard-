@@ -113,13 +113,6 @@ export async function POST(request: Request) {
       return errorJson(request, 429, "turn_limit", "This chat has reached its message limit.");
     }
 
-    const context = await buildWidgetAnswerContext(workspace, input.message, input.locale);
-    const needsProvider = context.knowledge.status === "matched";
-    const apiKey = needsProvider ? process.env.OPENAI_API_KEY?.trim() : null;
-    if (needsProvider && !apiKey) {
-      return errorJson(request, 503, "ai_not_configured", "AI provider is not configured.");
-    }
-
     const claimed = await claimWidgetTurn({
       workspaceId: workspace.id, conversationId: session.id, sessionToken: token,
     });
@@ -134,6 +127,13 @@ export async function POST(request: Request) {
         return errorJson(request, 429, "turn_limit", "This chat has reached its message limit.");
       }
       return errorJson(request, 429, "cooldown", "Please wait a few seconds before sending another message.");
+    }
+
+    const context = await buildWidgetAnswerContext(workspace, input.message, input.locale);
+    const needsProvider = context.knowledge.status === "matched";
+    const apiKey = needsProvider ? process.env.OPENAI_API_KEY?.trim() : null;
+    if (needsProvider && !apiKey) {
+      return errorJson(request, 503, "ai_not_configured", "AI provider is not configured.");
     }
 
     let reply = widgetKnowledgeFallback(input.locale,
@@ -160,7 +160,7 @@ export async function POST(request: Request) {
             ],
           }),
           cache: "no-store",
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
         });
       } catch {
         return errorJson(request, 502, "ai_error", "AI service is unavailable.");
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
         // Processed workspace chunks are evidence, not editorially approved facts.
         // This conservative screen cannot prove every nonnumeric claim.
         reply = widgetAnswerAccepted(candidate, context.evidenceText ?? "", input.locale)
-          ? candidate : widgetKnowledgeFallback(input.locale, "unavailable");
+          ? candidate : widgetKnowledgeFallback(input.locale, "none");
       } catch {
         return errorJson(request, 502, "ai_error", "AI service returned an invalid response.");
       }
