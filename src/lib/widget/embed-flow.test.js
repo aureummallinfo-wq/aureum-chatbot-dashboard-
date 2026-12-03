@@ -25,7 +25,13 @@ function fakeElement() {
     textContent: "",
     validity: { valid: true },
     addEventListener(name, listener) { this.listeners.set(name, listener); },
-    appendChild(child) { this.children.push(child); },
+    appendChild(child) { child.parentNode = this; this.children.push(child); },
+    remove() {
+      if (this.parentNode) {
+        this.parentNode.children = this.parentNode.children.filter((item) => item !== this);
+        this.parentNode = null;
+      }
+    },
     attachShadow() { return { appendChild() {} }; },
     setAttribute(name, value) { this[name] = value; },
     removeAttribute(name) { delete this[name]; },
@@ -34,7 +40,7 @@ function fakeElement() {
   };
 }
 
-async function fixture(register, { storage = new Map(), resume } = {}) {
+async function fixture(register, { storage = new Map(), resume, chat } = {}) {
   const names = [
     ".aw-bubble", ".aw-panel", ".aw-close", ".aw-intake", ".aw-lead-form",
     ".aw-form-error", ".aw-config-error", ".aw-retry", ".aw-start",
@@ -74,6 +80,7 @@ async function fixture(register, { storage = new Map(), resume } = {}) {
     }
     if (url.endsWith("/api/widget/register")) return register(url, init);
     if (url.endsWith("/api/widget/chat")) {
+      if (chat) return chat(url, init);
       return { ok: true, status: 200, body: { getReader: () => ({
         read: async () => ({ done: true }), releaseLock() {}, cancel: async () => {},
       }) } };
@@ -85,7 +92,7 @@ async function fixture(register, { storage = new Map(), resume } = {}) {
     setItem: (name, value) => storage.set(name, value),
     removeItem: (name) => storage.delete(name),
   };
-  runInNewContext(script, { document, window: { crypto: webcrypto, sessionStorage }, fetch, console, Uint8Array, btoa, TextDecoder, decodeURIComponent });
+  runInNewContext(script, { document, window: { crypto: webcrypto, sessionStorage, setTimeout: vi.fn() }, fetch, console, Uint8Array, btoa, TextDecoder, decodeURIComponent });
   await new Promise((resolve) => setTimeout(resolve, 0));
   return { elements, fetch, storage };
 }
@@ -205,6 +212,54 @@ describe("embedded widget lead gate", () => {
     expect(elements[".aw-lead-form"].classList.contains("aw-hidden")).toBe(false);
     expect(elements[".aw-start"].disabled).toBe(false);
     expect(elements[".aw-input-area"].classList.contains("aw-hidden")).toBe(true);
+  });
+
+  it("keeps the unsent draft and explains a short chat cooldown", async () => {
+    const { elements, fetch } = await fixture(async () => ({
+      ok: true, json: async () => ({ conversationId: "00000000-0000-4000-8000-000000000012", sessionToken: "A".repeat(43) }),
+    }), { chat: async () => ({
+      ok: false, status: 429, headers: { get: () => "3" },
+      json: async () => ({ error: { code: "cooldown", message: "Wait" } }),
+    }) });
+    elements["#aw-lead-name"].value = "Aureum Visitor";
+    elements["#aw-lead-phone"].value = "03001234567";
+    elements[".aw-consent-input"].checked = true;
+    await elements[".aw-lead-form"].listeners.get("submit")({ preventDefault() {} });
+    elements[".aw-input"].value = "My next question";
+    elements[".aw-send"].listeners.get("click")();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(elements[".aw-input"].value).toBe("My next question");
+    expect(elements[".aw-status"].textContent).toMatch(/wait/i);
+    expect(elements[".aw-send"].disabled).toBe(true);
+    expect(elements[".aw-messages"].children.some((item) => item.textContent === "My next question")).toBe(false);
+    expect(elements[".aw-messages"].children.at(-1).textContent).toMatch(/wait 3 seconds/i);
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith("/api/widget/chat"))).toHaveLength(1);
+  });
+
+  it("preserves a capped chat draft and offers a new consented conversation", async () => {
+    const { elements, storage } = await fixture(async () => ({
+      ok: true, json: async () => ({ conversationId: "00000000-0000-4000-8000-000000000012", sessionToken: "A".repeat(43) }),
+    }), { chat: async () => ({
+      ok: false, status: 429, headers: { get: () => null },
+      json: async () => ({ error: { code: "turn_limit", message: "Limit reached" } }),
+    }) });
+    elements["#aw-lead-name"].value = "Aureum Visitor";
+    elements["#aw-lead-phone"].value = "03001234567";
+    elements[".aw-consent-input"].checked = true;
+    await elements[".aw-lead-form"].listeners.get("submit")({ preventDefault() {} });
+    elements[".aw-input"].value = "Keep this draft";
+    elements[".aw-send"].listeners.get("click")();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(elements[".aw-input"].value).toBe("Keep this draft");
+    expect(elements[".aw-status"].textContent).toMatch(/limit/i);
+    expect(elements[".aw-send"].disabled).toBe(true);
+    const restart = elements[".aw-messages"].children.at(-1).children.at(-1);
+    expect(restart.textContent).toBe("Start another chat");
+    restart.listeners.get("click")();
+    expect(elements[".aw-lead-form"].classList.contains("aw-hidden")).toBe(false);
+    expect(elements[".aw-consent-input"].checked).toBe(false);
+    expect(storage.size).toBe(0);
+    expect(elements[".aw-input"].value).toBe("Keep this draft");
   });
 
   it("reuses one nonce when a registration request is retried", async () => {

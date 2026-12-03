@@ -23,6 +23,8 @@
   var STORAGE_KEY = "aureum-widget-session:" + BASE_URL + ":" + PUBLIC_KEY;
   var isOpen = false;
   var isLoading = false;
+  var isTurnLimited = false;
+  var cooldownUntil = 0;
   var isRegistering = false;
 
   // Create container + shadow DOM
@@ -122,7 +124,7 @@
     if (event.key === "Escape" && isOpen) togglePanel();
   });
   inputEl.addEventListener("input", function () {
-    sendBtn.disabled = !sessionToken || !inputEl.value.trim();
+    sendBtn.disabled = !sessionToken || isTurnLimited || Date.now() < cooldownUntil || !inputEl.value.trim();
     inputEl.style.height = "auto";
     inputEl.style.height = Math.min(inputEl.scrollHeight, 100) + "px";
   });
@@ -277,6 +279,8 @@
     conversationId = null;
     registrationNonce = null;
     isLoading = false;
+    isTurnLimited = false;
+    cooldownUntil = 0;
     formEl.classList.remove("aw-hidden");
     startBtn.disabled = !config;
     messagesEl.textContent = "";
@@ -295,6 +299,7 @@
     messagesEl.classList.remove("aw-hidden");
     composerEl.classList.remove("aw-hidden");
     inputEl.disabled = false;
+    sendBtn.disabled = !inputEl.value.trim();
     statusEl.textContent = "AI concierge";
     if (!messagesEl.children.length) {
       addMessage("assistant", config.welcomeMessage || "Welcome to Aureum. How can I help?");
@@ -377,9 +382,9 @@
 
   function sendMessage() {
     var text = inputEl.value.trim();
-    if (!text || isLoading || !config || !sessionToken || !conversationId) return;
+    if (!text || isLoading || isTurnLimited || Date.now() < cooldownUntil || !config || !sessionToken || !conversationId) return;
 
-    addMessage("user", text);
+    var userDiv = addMessage("user", text);
     inputEl.value = "";
     inputEl.style.height = "auto";
     sendBtn.disabled = true;
@@ -406,6 +411,46 @@
         if (response.status === 401 || response.status === 404 || response.status === 410) {
           showRegistration("This chat session ended. Start a new conversation.");
           throw new Error("Chat session ended");
+        }
+        if (response.status === 429) {
+          return response.json().catch(function () { return null; }).then(function (problem) {
+            userDiv.remove();
+            assistantDiv.remove();
+            inputEl.value = text;
+            inputEl.style.height = "auto";
+            inputEl.style.height = Math.min(inputEl.scrollHeight, 100) + "px";
+            var code = problem && problem.error && problem.error.code;
+            if (code === "turn_limit") {
+              isTurnLimited = true;
+              statusEl.textContent = "Message limit reached";
+              var notice = addMessage("assistant", "This conversation has reached its message limit. Start another chat to continue.");
+              var restart = document.createElement("button");
+              restart.type = "button";
+              restart.className = "aw-new-chat";
+              restart.textContent = "Start another chat";
+              restart.addEventListener("click", function () {
+                consentEl.checked = false;
+                showRegistration("Start a new conversation to continue.");
+              });
+              notice.appendChild(restart);
+              if (isOpen) restart.focus();
+            } else {
+              var retryAfter = response.headers && response.headers.get("Retry-After");
+              var seconds = Number(retryAfter);
+              if (!Number.isFinite(seconds) || seconds < 1) seconds = 3;
+              seconds = Math.min(30, Math.ceil(seconds));
+              cooldownUntil = Date.now() + seconds * 1000;
+              statusEl.textContent = "Please wait a moment";
+              addMessage("assistant", "Please wait " + seconds + " seconds before sending another message.");
+              if (isOpen) inputEl.focus();
+              window.setTimeout(function () {
+                if (!sessionToken || isTurnLimited || Date.now() < cooldownUntil) return;
+                statusEl.textContent = "Ask about Aureum";
+                sendBtn.disabled = !sessionToken || !inputEl.value.trim();
+              }, seconds * 1000);
+            }
+            throw new Error("Chat limit handled");
+          });
         }
         if (!response.ok || !response.body) {
           throw new Error("Stream failed");
@@ -459,7 +504,7 @@
         read();
       })
       .catch(function (error) {
-        if (error && error.message === "Chat session ended") return finish();
+        if (error && (error.message === "Chat session ended" || error.message === "Chat limit handled")) return finish();
         assistantDiv.textContent = "Chat is temporarily unavailable. Please try again.";
         statusEl.textContent = "Temporarily unavailable";
         finish();
@@ -468,7 +513,7 @@
     function finish() {
       assistantDiv.classList.remove("aw-msg-streaming");
       isLoading = false;
-      sendBtn.disabled = !sessionToken || !inputEl.value.trim();
+      sendBtn.disabled = !sessionToken || isTurnLimited || Date.now() < cooldownUntil || !inputEl.value.trim();
     }
   }
 
@@ -542,6 +587,8 @@
       ".aw-msg-user { align-self:flex-end; background:var(--aw-primary); color:var(--aw-primary-text); border-bottom-right-radius:4px; }",
       ".aw-msg-assistant { align-self:flex-start; background:#f3f1eb; color:var(--aw-text); border-bottom-left-radius:4px; }",
       ".aw-msg-streaming { min-height:20px; }",
+      ".aw-new-chat { display:block; min-height:44px; margin-top:10px; padding:8px 12px; border:1px solid var(--aw-primary); border-radius:8px; background:#fff; color:var(--aw-primary); font:inherit; font-weight:700; cursor:pointer; }",
+      ".aw-new-chat:focus-visible { outline:3px solid var(--aw-gold); outline-offset:3px; }",
       ".aw-msg-streaming:empty::after { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--aw-gold); animation:aw-dots 1s infinite; }",
       "@keyframes aw-dots { 0%,100% { opacity:.3; } 50% { opacity:1; } }",
       ".aw-input-area { display:flex; align-items:flex-end; gap:8px; padding:12px; border-top:1px solid var(--aw-border); background:#fff; flex-shrink:0; }",

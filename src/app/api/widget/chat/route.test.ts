@@ -113,12 +113,30 @@ describe("POST lead-bound widget chat", () => {
 
   it("claims a bounded turn before calling the provider", async () => {
     vi.mocked(claimWidgetTurn).mockResolvedValueOnce(false);
-    expect((await POST(request())).status).toBe(429);
+    const cooldown = await POST(request());
+    expect(cooldown.status).toBe(429);
+    expect((await cooldown.json()).error.code).toBe("cooldown");
+    expect(cooldown.headers.get("Retry-After")).toBe("3");
     expect(fetch).not.toHaveBeenCalled();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("upstream error", { status: 502 })));
     expect((await POST(request())).status).toBe(502);
     expect(claimWidgetTurn).toHaveBeenCalledTimes(2);
     expect(storeMessage).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a turn cap reached concurrently from the cooldown", async () => {
+    vi.mocked(claimWidgetTurn).mockResolvedValueOnce(false);
+    vi.mocked(verifiedWidgetSession).mockResolvedValueOnce({
+      id: conversationId, workspace_id: "ws-1", canonical_conversation_id: "canonical",
+      chat_turn_count: 39, expires_at: new Date(Date.now() + 60_000),
+    }).mockResolvedValueOnce({
+      id: conversationId, workspace_id: "ws-1", canonical_conversation_id: "canonical",
+      chat_turn_count: 40, expires_at: new Date(Date.now() + 60_000),
+    });
+    const capped = await POST(request());
+    expect(capped.status).toBe(429);
+    expect((await capped.json()).error.code).toBe("turn_limit");
+    expect(capped.headers.get("Retry-After")).toBeNull();
   });
 
   it("persists the visitor turn before streaming and assistant before done", async () => {

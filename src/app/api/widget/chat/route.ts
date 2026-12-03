@@ -22,7 +22,7 @@ export function OPTIONS(request: Request) {
 
 function errorJson(request: Request, status: number, code: string, message: string) {
   const response = widgetLeadJson(request, { error: { code, message } }, status);
-  if (status === 429) response.headers.set("Retry-After", "3");
+  if (code === "cooldown") response.headers.set("Retry-After", "3");
   return response;
 }
 
@@ -69,7 +69,16 @@ export async function POST(request: Request) {
       workspaceId: workspace.id, conversationId: session.id, sessionToken: token,
     });
     if (!claimed) {
-      return errorJson(request, 429, "turn_limit", "This chat is unavailable or has reached its message limit.");
+      const current = await verifiedWidgetSession({
+        workspaceKey: input.workspaceKey, conversationId: input.conversationId, sessionToken: token,
+      });
+      if (!current || current.workspace_id !== workspace.id) {
+        return errorJson(request, 401, "session_not_found", "Chat session is unavailable.");
+      }
+      if (Number(current.chat_turn_count) >= 40) {
+        return errorJson(request, 429, "turn_limit", "This chat has reached its message limit.");
+      }
+      return errorJson(request, 429, "cooldown", "Please wait a few seconds before sending another message.");
     }
     const model = widgetModelFromEnvironment();
     const history = await getConversationMessages(session.id, 20);
