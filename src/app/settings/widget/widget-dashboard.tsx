@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Icon, PageEyebrow } from "@/components/dashboard-primitives";
 import styles from "./widget.module.css";
@@ -14,6 +15,7 @@ type WidgetSettingsResponse = WidgetSettings & { canEdit: boolean };
 type EmbedKey = { publicKey: string; scriptUrl: string };
 type Delivery = "idle" | "checking" | "reachable" | "failed";
 type Device = "desktop" | "mobile";
+type PreviewStage = "lead" | "conversation";
 
 const COLORS = ["#1A1A2E", "#253858", "#42526E", "#886D32", "#C8A951", "#0F766E"];
 const FALLBACK_COLOR = "#1A1A2E";
@@ -76,6 +78,7 @@ export function WidgetDashboard() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [device, setDevice] = useState<Device>("desktop");
+  const [previewStage, setPreviewStage] = useState<PreviewStage>("lead");
   const [delivery, setDelivery] = useState<Delivery>("idle");
   const [deliveryMessage, setDeliveryMessage] = useState("");
 
@@ -298,26 +301,46 @@ export function WidgetDashboard() {
         <section className={styles.panel} aria-labelledby="preview-heading">
           <div className={styles.panelHeading}><div><span className={styles.eyebrow}>02 · Preview</span><h2 id="preview-heading">Draft appearance</h2></div></div>
           <div className={styles.previewToolbar}>
-            <div className={styles.deviceSwitch} role="group" aria-label="Preview device">
-              {(["desktop", "mobile"] as const).map((option) => <button key={option} type="button" className={device === option ? styles.deviceActive : undefined} aria-pressed={device === option} onClick={() => setDevice(option)}>{option === "desktop" ? "Desktop" : "Mobile"}</button>)}
+            <div className={styles.previewControls}>
+              <div className={styles.deviceSwitch} role="group" aria-label="Preview device">
+                {(["desktop", "mobile"] as const).map((option) => <button key={option} type="button" className={device === option ? styles.deviceActive : undefined} aria-pressed={device === option} onClick={() => setDevice(option)}>{option === "desktop" ? "Desktop" : "Mobile"}</button>)}
+              </div>
+              <div className={styles.deviceSwitch} role="group" aria-label="Preview stage">
+                {(["lead", "conversation"] as const).map((option) => <button key={option} type="button" className={previewStage === option ? styles.deviceActive : undefined} aria-pressed={previewStage === option} onClick={() => setPreviewStage(option)}>{option === "lead" ? "Lead form" : "Conversation"}</button>)}
+              </div>
             </div>
-            <span>Visual preview · No messages sent</span>
+            <span>Visual preview · No details submitted</span>
           </div>
           <div className={styles.previewStage}>
             <div className={device === "mobile" ? styles.mobileFrame : styles.desktopFrame}>
-              <div className={styles.mockHeader}><span className={styles.mockMark}>A</span><span>Aureum Mall & Residences</span><span className={styles.mockMenu} /></div>
+              <div className={styles.mockHeader}><span className={styles.mockMark}><Image src="/brand/aureum-mark-512.webp" alt="" width={32} height={32} /></span><span>Aureum Mall & Residences</span><span className={styles.mockMenu} /></div>
               <div className={styles.mockBody}><span /><span /><span /></div>
               <div className={styles.chatPreview}>
                 <div className={styles.chatHeader} style={{ backgroundColor: previewColor, color: foreground }}>
-                  <span className={styles.chatAvatar}>{(draft?.botName || "A").charAt(0).toUpperCase()}</span>
+                  <span className={styles.chatAvatar}><Image src="/brand/aureum-mark-512.webp" alt="" width={32} height={32} /></span>
                   <div><strong>{draft?.botName || "Aureum Assistant"}</strong><small>Website assistant</small></div>
                   <span className={styles.previewClose} aria-hidden="true">×</span>
                 </div>
                 <div className={styles.chatBody}>
-                  <span className={styles.previewCaption}>Welcome message</span>
-                  <p>{draft?.welcomeMessage || "Your welcome message appears here."}</p>
+                  {previewStage === "lead" ? (
+                    <div className={styles.leadPreview}>
+                      <span className={styles.leadEyebrow}>AUREUM MALL & RESIDENCES</span>
+                      <strong>Welcome to Aureum</strong>
+                      <p>{draft?.welcomeMessage || "Start a conversation with our AI concierge."}</p>
+                      <span className={styles.leadField}>Your name <small>Full name</small></span>
+                      <span className={styles.leadField}>Phone number <small>03xxxxxxxxx</small></span>
+                      <span className={styles.leadField}>Email <em>Optional</em><small>you@example.com</small></span>
+                      <span className={styles.leadConsent}><span aria-hidden="true" />I agree that Aureum may use my details to respond to my enquiry and contact me about this conversation.</span>
+                      <span className={styles.leadButton} style={{ backgroundColor: previewColor, color: foreground }}>Start chat <span aria-hidden="true">→</span></span>
+                    </div>
+                  ) : (
+                    <>
+                      <span className={styles.previewCaption}>After registration</span>
+                      <p>{draft?.welcomeMessage || "Your welcome message appears here."}</p>
+                    </>
+                  )}
                 </div>
-                <div className={styles.chatComposer}><span>Preview only</span><span aria-hidden="true">➤</span></div>
+                {previewStage === "conversation" && <div className={styles.chatComposer}><span>Preview only</span><span aria-hidden="true">➤</span></div>}
               </div>
             </div>
           </div>

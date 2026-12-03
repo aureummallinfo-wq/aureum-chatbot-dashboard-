@@ -14,6 +14,13 @@ async function drainGet(request: Request) {
     return NextResponse.json({ error: { code: "unauthorized" } }, { status: 401 });
   }
 
+  if (process.env.CHATBOT_CRM_DELIVERY_ENABLED !== "true") {
+    return NextResponse.json(
+      { error: { code: "crm_delivery_disabled", message: "CRM synchronization is not enabled." } },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   try {
     const drain = createCrmOutboxWorker({
       store: getCrmOutboxStore(),

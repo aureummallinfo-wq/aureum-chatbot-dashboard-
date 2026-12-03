@@ -24,11 +24,21 @@ export async function GET(_request: Request, context: RouteContext) {
     const db = getSqlExecutor();
 
     const convRows = (await db.query(
-      `SELECT id, visitor_id, created_at, updated_at
-       FROM chatbot_widget_conversations
-       WHERE id = $1 AND workspace_id = $2 LIMIT 1`,
+      `SELECT c.id, c.visitor_id, c.created_at, c.updated_at,
+              CASE WHEN c.canonical_conversation_id IS NULL THEN 'unregistered'
+                   ELSE COALESCE(lead_sync.status, 'unavailable') END AS crm_sync_status,
+              COALESCE(lead_sync.attempts, 0)::int AS crm_sync_attempts,
+              CASE WHEN lead_sync.last_error_code ~ '^[a-z0-9_]{1,80}$' THEN lead_sync.last_error_code ELSE NULL END AS crm_last_error_code
+       FROM chatbot_widget_conversations c
+       LEFT JOIN LATERAL (
+         SELECT status, attempts, last_error_code
+         FROM chatbot_crm_outbox
+         WHERE aggregate_id = c.canonical_conversation_id AND event_type = 'lead.registered'
+         ORDER BY created_at DESC, id DESC LIMIT 1
+       ) lead_sync ON TRUE
+       WHERE c.id = $1 AND c.workspace_id = $2 LIMIT 1`,
       [id, session.workspaceId],
-    )) as Array<{ id: string; visitor_id: string; created_at: string; updated_at: string }>;
+    )) as Array<{ id: string; visitor_id: string; created_at: string; updated_at: string; crm_sync_status: string; crm_sync_attempts: number; crm_last_error_code: string | null }>;
 
     if (!convRows[0]) return json({ error: "Conversation not found." }, 404);
 

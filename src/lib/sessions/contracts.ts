@@ -79,7 +79,14 @@ export type ConversationStore = {
       outboxId: string;
       envelope: EventEnvelope;
     };
-  }): Promise<Conversation>;
+    widget?: {
+      workspaceId: string;
+      nonceHash: string;
+      fingerprint: string;
+      phoneHash: string;
+      rateKeyHash: string | null;
+    };
+  }): Promise<Conversation & { widgetConversationId?: string }>;
   beginTurn(input: {
     conversationId: string;
     sessionTokenHash: string;

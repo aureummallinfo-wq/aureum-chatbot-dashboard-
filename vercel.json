@@ -1,4 +1,10 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "crm-outbox-drain": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/internal/crm-outbox/drain",
+      "requestMethod": "GET"
+    }
+  }
 }
-

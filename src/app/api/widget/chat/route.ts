@@ -1,9 +1,9 @@
 import { z } from "zod";
 import {
-  getWorkspaceByPublicKey, createConversation, getConversation, getConversationMessages,
-  storeMessage, ensureWidgetTablesOnce,
+  getWorkspaceByPublicKey, getConversationMessages, storeMessage, ensureWidgetTablesOnce,
 } from "@/lib/widget/db";
-import { corsResponse, corsJsonResponse, corsOptionsResponse } from "@/lib/widget/cors";
+import { assertWidgetLeadOrigin, widgetLeadHeaders, widgetLeadJson, widgetLeadOptions } from "@/lib/widget/lead-cors";
+import { claimWidgetTurn, verifiedWidgetSession, widgetBearer } from "@/lib/widget/session-auth";
 import { buildWidgetAnswerContext, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
 import { HttpRequestGuardError, readJsonRequest } from "@/lib/http/request-guard";
 
@@ -12,17 +12,18 @@ export const maxDuration = 30;
 
 const ChatBodySchema = z.strictObject({
   message: z.string().trim().min(1).max(2000),
-  conversationId: z.uuid().nullish(),
+  conversationId: z.uuid(),
   workspaceKey: z.string().regex(/^pk_[A-Za-z0-9_-]{24,128}$/),
-  visitorId: z.string().trim().min(3).max(128).regex(/^[A-Za-z0-9_-]+$/),
 });
 
-export function OPTIONS() {
-  return corsOptionsResponse();
+export function OPTIONS(request: Request) {
+  return widgetLeadOptions(request);
 }
 
-function errorJson(status: number, code: string, message: string) {
-  return corsJsonResponse({ error: { code, message } }, { status, headers: { "Cache-Control": "no-store" } });
+function errorJson(request: Request, status: number, code: string, message: string) {
+  const response = widgetLeadJson(request, { error: { code, message } }, status);
+  if (code === "cooldown") response.headers.set("Retry-After", "3");
+  return response;
 }
 
 function streamEvent(value: unknown) {
@@ -32,34 +33,55 @@ function streamEvent(value: unknown) {
 export async function POST(request: Request) {
   let input: z.infer<typeof ChatBodySchema>;
   try {
+    assertWidgetLeadOrigin(request);
     const body = await readJsonRequest(request, { maxBytes: 4 * 1024 });
     const parsed = ChatBodySchema.safeParse(body);
-    if (!parsed.success) return errorJson(400, "invalid_request", "The chat request is invalid.");
+    if (!parsed.success) return errorJson(request, 400, "invalid_request", "The chat request is invalid.");
     input = parsed.data;
   } catch (cause) {
     if (cause instanceof HttpRequestGuardError) {
-      return errorJson(cause.status, cause.code, cause.message);
+      return errorJson(request, cause.status, cause.code, cause.message);
     }
-    return errorJson(400, "invalid_json", "Request body must be valid JSON.");
+    return errorJson(request, 400, "invalid_json", "Request body must be valid JSON.");
   }
 
   try {
     await ensureWidgetTablesOnce();
     const workspace = await getWorkspaceByPublicKey(input.workspaceKey);
-    if (!workspace) return errorJson(404, "invalid_key", "No workspace found for this key.");
+    if (!workspace) return errorJson(request, 404, "invalid_key", "No workspace found for this key.");
 
-    // A public embed key identifies a workspace, not the visitor who owns a turn.
-    const existing = input.conversationId
-      ? await getConversation(input.conversationId, workspace.id)
-      : null;
-    if (input.conversationId && (!existing || existing.visitor_id !== input.visitorId)) {
-      return errorJson(404, "conversation_not_found", "Conversation not found.");
+    // The public key identifies a workspace, while the bearer proves this
+    // visitor registered a lead for this exact workspace and conversation.
+    const token = widgetBearer(request);
+    if (!token) return errorJson(request, 401, "session_not_found", "Chat session is unavailable.");
+    const session = await verifiedWidgetSession({
+      workspaceKey: input.workspaceKey, conversationId: input.conversationId, sessionToken: token,
+    });
+    if (!session || session.workspace_id !== workspace.id) {
+      return errorJson(request, 401, "session_not_found", "Chat session is unavailable.");
     }
-
+    if (Number(session.chat_turn_count) >= 40) {
+      return errorJson(request, 429, "turn_limit", "This chat has reached its message limit.");
+    }
     const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (!apiKey) return errorJson(503, "ai_not_configured", "AI provider is not configured.");
+    if (!apiKey) return errorJson(request, 503, "ai_not_configured", "AI provider is not configured.");
+    const claimed = await claimWidgetTurn({
+      workspaceId: workspace.id, conversationId: session.id, sessionToken: token,
+    });
+    if (!claimed) {
+      const current = await verifiedWidgetSession({
+        workspaceKey: input.workspaceKey, conversationId: input.conversationId, sessionToken: token,
+      });
+      if (!current || current.workspace_id !== workspace.id) {
+        return errorJson(request, 401, "session_not_found", "Chat session is unavailable.");
+      }
+      if (Number(current.chat_turn_count) >= 40) {
+        return errorJson(request, 429, "turn_limit", "This chat has reached its message limit.");
+      }
+      return errorJson(request, 429, "cooldown", "Please wait a few seconds before sending another message.");
+    }
     const model = widgetModelFromEnvironment();
-    const history = existing ? await getConversationMessages(existing.id, 20) : [];
+    const history = await getConversationMessages(session.id, 20);
     const messages = history.map((entry) => ({ role: entry.role, content: entry.content }));
     messages.push({ role: "user" as const, content: input.message });
     const { systemPrompt } = await buildWidgetAnswerContext(workspace, input.message);
@@ -75,21 +97,20 @@ export async function POST(request: Request) {
         }),
       });
     } catch {
-      return errorJson(502, "ai_error", "AI service is unavailable.");
+      return errorJson(request, 502, "ai_error", "AI service is unavailable.");
     }
     if (!openaiResponse.ok || !openaiResponse.body) {
       await openaiResponse.body?.cancel().catch(() => {});
-      return errorJson(502, "ai_error", "AI service returned an error.");
+      return errorJson(request, 502, "ai_error", "AI service returned an error.");
     }
 
-    // No conversation is created for a missing provider or an upstream failure.
-    let conversationId: string;
+    // The bounded turn was claimed before model work; only now persist content.
+    const conversationId = session.id;
     try {
-      conversationId = existing?.id ?? await createConversation(workspace.id, input.visitorId);
       await storeMessage(conversationId, "user", input.message);
     } catch {
       await openaiResponse.body.cancel().catch(() => {});
-      return errorJson(503, "storage_unavailable", "Conversation could not be saved.");
+      return errorJson(request, 503, "storage_unavailable", "Conversation could not be saved.");
     }
 
     const reader = openaiResponse.body.getReader();
@@ -143,15 +164,12 @@ export async function POST(request: Request) {
       },
     });
 
-    return corsResponse(stream, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache, no-store",
-        Connection: "keep-alive",
-      },
-    });
+    const headers = widgetLeadHeaders(request);
+    headers.set("Content-Type", "text/event-stream");
+    headers.set("Cache-Control", "no-cache, no-store");
+    headers.set("Connection", "keep-alive");
+    return new Response(stream, { status: 200, headers });
   } catch {
-    return errorJson(503, "widget_unavailable", "Chat is temporarily unavailable.");
+    return errorJson(request, 503, "widget_unavailable", "Chat is temporarily unavailable.");
   }
 }

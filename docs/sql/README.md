@@ -68,6 +68,12 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 - SHA-256: `FE717A5FB05424B2A7CB8720B6732EC8E5F126205561B62203810B0FD518502F`
 - Scope: workspace-scoped SHA-256 token digests, one-time secret issue, explicit revocation, linked safe-cutover rotation, creator membership epochs that prevent reactivation, expiry, read-only analytics scope, and constrained append-only Activity events. Apply only after 0009 and 0010. Reapply `runtime-role-template.sql` for SELECT/INSERT/UPDATE on tokens and no DELETE.
 
+## Migration 0012
+
+- File: `0012-widget-lead-handoff.sql`
+- SHA-256: `E1237C59FB60CB2B5E5282D3E8915ED50C696DB0F9161C269724B2E22755AFB0`
+- Scope: consented website widget registration linked to a canonical conversation and transactional `lead.registered` CRM outbox event, per-workspace nonce idempotency, bounded registration and chat admission, and schema version 12. Existing anonymous widget rows remain visible as historical conversations but cannot authorize new chat turns.
+
 ## Staging application
 
 Run from an authorized environment with `psql` installed:
@@ -84,6 +90,7 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0008-aut
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0009-workspace-team-invitations.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0010-workspace-activity.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0011-workspace-api-tokens.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0012-widget-lead-handoff.sql
 ```
 
 Before applying it:
@@ -102,5 +109,7 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -v chatbot_runtime_r
 Replace `chatbot_runtime` with the dedicated runtime role configured for this database. Verify both invitation-table DML and membership deletion grants with the runtime credential. Team invitations, removals, Activity, and API tokens remain unavailable until their schemas and grants are ready.
 
 For Module 11, verify that migrations 0009, 0010, then 0011 were applied to the dedicated chatbot database before deploying token routes. Reapply the runtime-role template with the actual runtime role. As that role, verify SELECT/INSERT/UPDATE on `chatbot_workspace_tokens`, SELECT/INSERT only on `chatbot_workspace_activity`, and no DELETE on either. In staging, issue a token, confirm the response shows the secret once, call `GET /api/v1/analytics` using its bearer credential, rotate it and verify both credentials work until the old one is revoked, then confirm revoked and expired credentials return unauthorized. Downgrade or remove the creator, verify their active tokens are revoked with audit rows, and confirm promoting or re-inviting them cannot reactivate old credentials. Verify new Activity rows contain `{}` details and never contain token secrets or hashes. Token routes return 503 until the schema and grants are ready.
+
+For Module 12, apply 0012 after 0009–0011 and reapply the final runtime-role template after every required table exists. Registration requires a strong configured `AUTH_SECRET`, approved website origins in `CHATBOT_ALLOWED_ORIGINS`, and the dedicated chatbot database. A registration writes the canonical lead event and linked widget row atomically. The recipient CRM must separately deploy its signed `/api/chatbot/events` receiver, configure the exact trusted chatbot workspace ID, and persist the Unassigned lead before acknowledging. A successful registration means the outbox is **pending**, not that CRM delivery succeeded. Verify a staging receiver and worker schedule before live activation; never drain preview test PII into the production CRM. The widget admits at most 120 new registrations per workspace, 3 per phone, and 12 per trusted edge IP per hour (soft concurrent limits), plus 40 claimed chat attempts per session with a three-second cooldown. Provider/storage failures can consume a claimed attempt to bound model abuse. Avoid logging contact fields or bearer/nonce values.
 
 After applying all migrations, configure the identity row, apply the runtime-role template, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, and Flow Builder tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass on staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.
