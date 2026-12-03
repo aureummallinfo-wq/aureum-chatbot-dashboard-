@@ -117,7 +117,7 @@ export function SystemPromptEditor() {
   if (loading || savedPrompt === null) {
     return (
       <div className={styles.loadCard} role={error ? "alert" : "status"}>
-        <span>{loading ? "Loading live prompt." : error}</span>
+        <span>{loading ? "Loading live prompt…" : error}</span>
         {!loading && (
           <button className={styles.secondaryButton} type="button" onClick={() => void loadPrompt()}>
             Retry loading
@@ -186,7 +186,7 @@ export function SystemPromptEditor() {
               Discard draft
             </button>
             <button className={styles.primaryButton} type="button" onClick={() => void savePrompt()} disabled={!dirty || saving}>
-              {saving ? "Saving." : "Save to widget"}
+              {saving ? "Saving…" : "Save to widget"}
             </button>
           </div>
         </div>
@@ -211,7 +211,7 @@ export function SystemPromptEditor() {
             >
               <strong>{template.label}</strong>
               <span>{template.detail}</span>
-              <small>Use template <span aria-hidden="true">?</span></small>
+              <small>Use template <span aria-hidden="true">↗</span></small>
             </button>
           ))}
         </div>
@@ -219,7 +219,7 @@ export function SystemPromptEditor() {
           <div className={styles.replaceNotice} role="alert">
             <div>
               <strong>Replace your unsaved draft?</strong>
-              <span>"{pendingTemplate.label}" will replace the text in the editor. The live prompt will stay as it is until you save.</span>
+              <span>“{pendingTemplate.label}” will replace the text in the editor. The live prompt will stay as it is until you save.</span>
             </div>
             <div className={styles.buttons}>
               <button className={styles.secondaryButton} type="button" onClick={() => setPendingTemplate(null)}>Keep draft</button>
