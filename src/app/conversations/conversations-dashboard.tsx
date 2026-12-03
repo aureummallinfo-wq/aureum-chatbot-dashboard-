@@ -450,7 +450,7 @@ export function ConversationsDashboard() {
           {!loading && !listError && conversations.length > 0 ? (
             <div className={styles.listFooter}>
               <span>Showing {conversations.length} of {filteredTotal}</span>
-              {conversations.length < filteredTotal ? <button disabled={loadingMore} onClick={() => void loadConversations({ append: true, offset: conversations.length })} type="button">{loadingMore ? "Loading." : "Load more"}</button> : null}
+              {conversations.length < filteredTotal ? <button disabled={loadingMore} onClick={() => void loadConversations({ append: true, offset: conversations.length })} type="button">{loadingMore ? "Loading…" : "Load more"}</button> : null}
             </div>
           ) : null}
         </div>
@@ -461,7 +461,7 @@ export function ConversationsDashboard() {
               <span><InboxIcon name="messages" size={28} /></span>
               <strong>Select a conversation</strong>
               <p>Choose a visitor from the inbox to review the complete AI transcript.</p>
-              <small>Read-only � AI replies only</small>
+              <small>Read-only · AI replies only</small>
             </div>
           ) : (
             <>
