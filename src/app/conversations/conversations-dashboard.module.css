@@ -102,7 +102,7 @@
 }
 
 .filterButton {
-  min-height: 34px;
+  min-height: 38px;
   padding: 0.42rem 0.75rem;
   border: 0;
   border-radius: 7px;
@@ -344,7 +344,7 @@
 }
 
 .conversationMeta > span:not(.activityBadge) { overflow: hidden; text-overflow: ellipsis; }
-.conversationMeta > span + span:not(.activityBadge)::before { margin-right: 0.5rem; color: #d0d5dd; content: "•"; }
+.conversationMeta > span + span:not(.activityBadge)::before { margin-right: 0.5rem; color: #d0d5dd; content: ""; }
 
 .activityBadge {
   display: inline-flex;
@@ -465,7 +465,7 @@
 }
 
 .threadContext > span { display: inline-flex; align-items: center; gap: 0.35rem; }
-.threadContext > span + span::before { margin-right: 0.35rem; color: #d0d5dd; content: "•"; }
+.threadContext > span + span::before { margin-right: 0.35rem; color: #d0d5dd; content: ""; }
 .threadContext i,
 .threadFooter i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 .aiMode { margin-left: auto; color: var(--ink-soft); font-weight: 550; }
@@ -598,7 +598,7 @@
   .metricCard div > span { font-size: 0.75rem; }
   .metricCard small { display: none; }
   .filterTabs { width: 100%; overflow-x: auto; }
-  .filterButton { flex: 1 0 auto; }
+  .filterButton { min-height: 44px; flex: 1 0 auto; }
   .toolbarActions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
   .searchField { width: 100%; }
   .sortField select { width: 46px; color: transparent; }
@@ -611,7 +611,9 @@
   .inboxShell[data-thread-open="true"] .listPanel { display: none; }
   .inboxShell[data-thread-open="true"] .threadPanel { display: flex; }
   .mobileBackButton { display: inline-flex; }
-  .threadActions button { width: 36px; }
+  .threadActions button { width: 44px; min-height: 44px; }
+  .mobileBackButton { width: 44px; min-height: 44px; flex-basis: 44px; }
+  .secondaryButton { min-height: 44px; }
   .threadContext { overflow-x: auto; white-space: nowrap; }
   .threadBody { padding: 1rem 0.75rem; }
   .messageBubble { max-width: 88%; }
@@ -626,7 +628,7 @@
   .threadAvatar { display: none; }
   .threadIdentity span { max-width: 130px; }
   .threadActions { gap: 0.25rem; }
-  .threadActions button { width: 34px; height: 34px; min-height: 34px; }
+  .threadActions button { width: 44px; height: 44px; min-height: 44px; }
   .threadFooter > span:last-child { display: none; }
 }
 
