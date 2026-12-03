@@ -35,6 +35,9 @@ const actions = [
   { value: "profile.updated", label: "Profile updated" },
   { value: "knowledge.document.ready", label: "Document ready" },
   { value: "knowledge.document.deleted", label: "Document deleted" },
+  { value: "api_key.created", label: "Workspace token created" },
+  { value: "api_key.rotated", label: "Workspace token rotated" },
+  { value: "api_key.revoked", label: "Workspace token revoked" },
 ] as const;
 
 const resources = [
@@ -44,6 +47,7 @@ const resources = [
   { value: "widget", label: "Widget" },
   { value: "profile", label: "Profiles" },
   { value: "knowledge_document", label: "Knowledge documents" },
+  { value: "workspace_token", label: "Workspace tokens" },
 ] as const;
 
 const initialFilters: Filters = { action: "", actor: "", resource: "", range: "all", from: "", to: "" };
@@ -127,6 +131,7 @@ function resourceDestination(resource: string): { href: string; label: string } 
     case "profile": return { href: "/settings", label: "Settings" };
     case "widget": return { href: "/settings/widget", label: "Widget" };
     case "knowledge_document": return { href: "/studio/knowledge", label: "Knowledge" };
+    case "workspace_token": return { href: "/settings/api-keys", label: "API access" };
     default: return null;
   }
 }

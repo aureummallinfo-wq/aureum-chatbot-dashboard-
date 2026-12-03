@@ -1,6 +1,6 @@
 .page { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
 .hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; }
-.hero h1 { color: var(--ink); font-size: clamp(1.65rem, 2.6vw, 2.1rem); letter-spacing: -.035em; line-height: 1.2; }
+.hero h1, .hero h2 { color: var(--ink); font-size: clamp(1.65rem, 2.6vw, 2.1rem); letter-spacing: -.035em; line-height: 1.2; }
 .hero p:last-child { margin-top: .45rem; max-width: 630px; color: var(--muted); font-size: .875rem; line-height: 1.55; }
 .environmentAction { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; flex: 0 0 auto; min-height: 44px; padding: .65rem 1rem; border-radius: 9px; background: var(--primary); color: #fff; font-size: .8125rem; font-weight: 650; }
 .environmentAction:hover { background: var(--primary-hover); }
