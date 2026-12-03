@@ -13,7 +13,7 @@ type Document = {
   reviewed_by: string | null; reviewed_at: string | null; published_at: string | null;
   expires_at: string | null; review_note: string | null; created_at: string;
 };
-type ReviewEvent = { id: string; actor_user_id: string; action: string; note: string | null; created_at: string };
+type ReviewEvent = { id: string; actor_user_id: string; actor_name: string | null; action: string; note: string | null; created_at: string };
 type Detail = { document: Document; events: ReviewEvent[] };
 type Action = "submit" | "publish" | "reject" | "withdraw";
 type Filter = "all" | "review" | "live" | "draft" | "expired" | "attention";
@@ -26,7 +26,11 @@ const categories = [
 ];
 const extensions = new Set(["md", "txt", "pdf", "docx"]);
 const categoryLabel = (value: string) => categories.find(([id]) => id === value)?.[1] ?? value;
-const actorLabel = (id: string | null) => id ? "User " + id.slice(0, 8) : "Unknown user";
+function actorLabel(id: string | null, events: ReviewEvent[]) {
+  if (!id) return "Unknown member";
+  const name = events.find((event) => event.actor_user_id === id && event.actor_name?.trim())?.actor_name?.trim();
+  return name || "Member " + id.slice(0, 8);
+}
 function dateLabel(value: string | null, time = false) {
   if (!value) return "—";
   const date = new Date(value);
@@ -94,6 +98,7 @@ export function KnowledgeUpload({ canManage, userId }: { canManage: boolean; use
   const [confirm, setConfirm] = useState<"reject" | "withdraw" | "delete" | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<string | null>(null);
+  const reviewPanel = useRef<HTMLElement>(null);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -145,6 +150,13 @@ export function KnowledgeUpload({ canManage, userId }: { canManage: boolean; use
     setConfirm(null);
     setRejectReason("");
     setWithdrawReason("");
+    if (window.matchMedia("(max-width: 1150px)").matches) {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.setTimeout(() => {
+        reviewPanel.current?.focus({ preventScroll: true });
+        reviewPanel.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      }, 0);
+    }
   }
 
   async function upload(file: File) {
@@ -342,7 +354,7 @@ export function KnowledgeUpload({ canManage, userId }: { canManage: boolean; use
                 </ul>}
         </section>
 
-        {canManage && <aside className={[styles.panel, styles.reviewPanel].join(" ")} aria-label="Document review">
+        {canManage && <aside ref={reviewPanel} tabIndex={-1} style={{ scrollMarginTop: "1rem" }} className={[styles.panel, styles.reviewPanel].join(" ")} aria-label="Document review">
           {!selectedId ? <div className={styles.selectPrompt}>
             <span className={styles.promptIcon}>◎</span><h2>Select a document</h2>
             <p>Inspect extracted text and publication history before you take action.</p>
@@ -357,8 +369,8 @@ export function KnowledgeUpload({ canManage, userId }: { canManage: boolean; use
             {detailLoading && <div className={styles.previewLoading} role="status">Loading extracted text and history…</div>}
             {detail && detail.document.id === selectedId && <>
               <dl className={styles.reviewFacts}>
-                <div><dt>Submitted</dt><dd title={detail.document.submitted_by ?? undefined}>{detail.document.submitted_at ? dateLabel(detail.document.submitted_at) + " · " + actorLabel(detail.document.submitted_by) : "Not submitted"}</dd></div>
-                <div><dt>Reviewed</dt><dd title={detail.document.reviewed_by ?? undefined}>{detail.document.reviewed_at ? dateLabel(detail.document.reviewed_at) + " · " + actorLabel(detail.document.reviewed_by) : "Pending"}</dd></div>
+                <div><dt>Submitted</dt><dd title={detail.document.submitted_by ?? undefined}>{detail.document.submitted_at ? dateLabel(detail.document.submitted_at) + " · " + actorLabel(detail.document.submitted_by, detail.events) : "Not submitted"}</dd></div>
+                <div><dt>Reviewed</dt><dd title={detail.document.reviewed_by ?? undefined}>{detail.document.reviewed_at ? dateLabel(detail.document.reviewed_at) + " · " + actorLabel(detail.document.reviewed_by, detail.events) : "Pending"}</dd></div>
                 <div><dt>Expires</dt><dd>{dateLabel(detail.document.expires_at)}</dd></div>
               </dl>
               {detail.document.review_note && <div className={styles.reviewNote}><strong>Review note</strong><p>{detail.document.review_note}</p></div>}
@@ -381,6 +393,7 @@ export function KnowledgeUpload({ canManage, userId }: { canManage: boolean; use
                 <div className={styles.field}>
                   <label htmlFor="knowledge-expiry">Expiry date</label>
                   <input id="knowledge-expiry" type="date" min={bounds.min} max={bounds.max} value={expiry} onChange={(event) => setExpiry(event.target.value)} />
+                  <small className={styles.help}>Expires at 23:59 UTC on the selected date.</small>
                 </div>
                 <label className={styles.confirmCheck}>
                   <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
@@ -420,7 +433,7 @@ export function KnowledgeUpload({ canManage, userId }: { canManage: boolean; use
                   {detail.events.map((event) => <li key={event.id}>
                     <span className={styles.eventDot} />
                     <div><strong>{eventNames[event.action] ?? event.action}</strong>
-                      <small title={event.actor_user_id}>{dateLabel(event.created_at, true)} · {actorLabel(event.actor_user_id)}</small>
+                      <small title={event.actor_user_id}>{dateLabel(event.created_at, true)} · {actorLabel(event.actor_user_id, detail.events)}</small>
                       {event.note && <p>{event.note}</p>}
                     </div>
                   </li>)}
