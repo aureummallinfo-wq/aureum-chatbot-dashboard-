@@ -114,6 +114,17 @@ export async function getConversationMessages(conversationId: string, limit = 50
   )) as WidgetMessage[];
 }
 
+export async function getRecentConversationMessages(conversationId: string, limit = 20): Promise<WidgetMessage[]> {
+  const rows = await getSqlExecutor().query(
+    "SELECT id, conversation_id, role, content, created_at FROM (" +
+    "SELECT id, conversation_id, role, content, created_at FROM chatbot_widget_messages " +
+    "WHERE conversation_id = $1::uuid ORDER BY created_at DESC, id DESC LIMIT $2" +
+    ") recent ORDER BY created_at ASC, id ASC",
+    [conversationId, Math.max(1, Math.min(limit, 20))],
+  );
+  return rows as WidgetMessage[];
+}
+
 export async function storeMessage(conversationId: string, role: "user" | "assistant", content: string): Promise<void> {
   const db = getSqlExecutor();
   await db.query(
