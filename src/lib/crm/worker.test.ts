@@ -32,6 +32,7 @@ function setup(event: CrmOutboxEvent, delivery: CrmDeliveryClient) {
     claimBatch: vi.fn(async () => [event]),
     recordSuccess: vi.fn(async () => true),
     recordFailure: vi.fn(async () => true),
+    redactDelivered: vi.fn(async () => 0),
     reconciliation: vi.fn(async () => ({
       generatedAt: "2026-11-28T10:00:00.000Z",
       total: 1,
@@ -68,6 +69,11 @@ describe("CRM outbox worker", () => {
       httpStatus: 204,
     }));
     expect(store.recordFailure).not.toHaveBeenCalled();
+    expect(store.redactDelivered).toHaveBeenCalledWith({
+      before: new Date("2026-11-21T10:00:00.000Z"),
+      now: new Date("2026-11-28T10:00:00.000Z"),
+      limit: 100,
+    });
   });
 
   it("leaves a delivered claim recoverable when success acknowledgement fails", async () => {

@@ -111,10 +111,37 @@ REVOKE ALL ON TABLE chatbot_knowledge_review_events FROM PUBLIC;
 REVOKE ALL ON TABLE chatbot_knowledge_review_events FROM :"chatbot_runtime_role";
 GRANT SELECT, INSERT ON TABLE chatbot_knowledge_review_events TO :"chatbot_runtime_role";
 
+-- Lead qualification (0014). Settings/snapshots mutate only through guarded
+-- services; request history is append-only and cannot be deleted or truncated.
+REVOKE ALL ON TABLE
+  chatbot_lead_qualification_settings,
+  chatbot_lead_qualifications,
+  chatbot_lead_qualification_events
+FROM PUBLIC;
+REVOKE ALL ON TABLE
+  chatbot_lead_qualification_settings,
+  chatbot_lead_qualifications,
+  chatbot_lead_qualification_events
+FROM :"chatbot_runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE
+  chatbot_lead_qualification_settings,
+  chatbot_lead_qualifications
+TO :"chatbot_runtime_role";
+GRANT SELECT, INSERT ON TABLE
+  chatbot_lead_qualification_events
+TO :"chatbot_runtime_role";
+
 GRANT EXECUTE ON FUNCTION
   chatbot_begin_turn(UUID, TEXT, UUID, UUID, TEXT, TIMESTAMPTZ, TIMESTAMPTZ),
   chatbot_complete_turn(UUID, TEXT, UUID, UUID, TEXT, JSONB, TIMESTAMPTZ),
-  chatbot_claim_crm_outbox(TEXT, INTEGER, TIMESTAMPTZ, TIMESTAMPTZ)
+  chatbot_claim_crm_outbox(TEXT, INTEGER, TIMESTAMPTZ, TIMESTAMPTZ),
+  chatbot_apply_lead_qualification(
+    TEXT, UUID, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT,
+    UUID, UUID, TIMESTAMPTZ
+  ),
+  chatbot_lead_qualification_score(TEXT, TEXT, TEXT, TEXT),
+  chatbot_lead_qualification_stage(INTEGER, INTEGER),
+  chatbot_redact_succeeded_crm_outbox(TIMESTAMPTZ, TIMESTAMPTZ, INTEGER)
 TO :"chatbot_runtime_role";
 
 REVOKE CREATE ON SCHEMA public FROM :"chatbot_runtime_role";

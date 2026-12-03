@@ -102,6 +102,16 @@ export function createPostgresCrmOutboxStore(sql: SqlExecutor): CrmOutboxStore {
       return rows.length === 1;
     },
 
+    async redactDelivered(input) {
+      const rows = await sql.query(
+        `SELECT chatbot_redact_succeeded_crm_outbox(
+           $1::timestamptz, $2::timestamptz, $3
+         ) AS redacted`,
+        [input.before.toISOString(), input.now.toISOString(), input.limit],
+      ) as Array<{ redacted: number | string }>;
+      return Number(rows[0]?.redacted ?? 0);
+    },
+
     async reconciliation(input) {
       const rows = await sql.query(
         `SELECT

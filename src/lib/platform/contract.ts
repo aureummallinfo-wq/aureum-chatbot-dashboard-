@@ -98,6 +98,7 @@ export function registrationIdentity(input: Pick<Registration, "phone">) {
 
 export const EVENT_TYPES = [
   "lead.registered",
+  "lead.qualified",
   "message.received",
   "session.expired",
   "sales.follow_up_requested",

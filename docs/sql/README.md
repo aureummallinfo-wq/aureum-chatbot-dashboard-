@@ -80,6 +80,12 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 - SHA-256: `AD3B274F53BEEFA076844D30AB7ECC498DF80D55AAFB8FF26C731DCA1552C644`
 - Scope: draft-by-default knowledge, independent approval with expiry, immutable reviewed source/chunks, append-only review history, workspace Activity actions, schema version 13. Existing ready documents become drafts and stop supplying widget/Test Lab evidence until submitted and independently published.
 
+## Migration 0014
+
+- File: `0014-lead-qualification.sql`
+- SHA-256: `233095BC7001310B29AF31B83064BA3C4BCF9A07A3CFBA0802BE733DE11BE47E`
+- Scope: opt-in fixed-enum lead qualification with explicit versioned disclosure, deterministic scoring, immutable completion snapshots, UUID request idempotency, PII-free `lead.qualified` sequence-two events, registration-success delivery ordering, terminal dependency handling, and bounded seven-day post-delivery payload redaction. Feature default is OFF.
+
 
 ## Staging application
 
@@ -99,6 +105,7 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0010-wor
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0011-workspace-api-tokens.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0012-widget-lead-handoff.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0013-knowledge-review-publishing.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0014-lead-qualification.sql
 ```
 
 Before applying it:
@@ -123,3 +130,5 @@ For Module 12, apply 0012 after 0009–0011 and reapply the final runtime-role t
 After applying all migrations, configure the identity row, apply the runtime-role template, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, and Flow Builder tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass on staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.
 
 For Module 14, apply 0013 only against a separate staging chatbot database after 0009–0012. Reapply runtime-role-template.sql with the actual runtime role and verify chatbot_knowledge_review_events grants are SELECT/INSERT only. Review processed content as an owner/admin, submit it, and have a different active owner/admin publish it with a future expiry no more than 365 days away. Verify draft, rejected, withdrawn, and expired documents never feed the widget or Test Lab. Legacy ready documents become drafts and need explicit review before they can answer customers. Do not run this migration on the shared production/preview database without an isolated rehearsal, restore point, and planned knowledge reapproval.
+
+For Module 15, rehearse 0014 only on a disposable or isolated staging chatbot database after 0013, then reapply the runtime-role template. Keep qualification OFF until the paired CRM receiver accepts the strict `lead.qualified` contract. Verify disclosure precedes answers, UUID replay is stable, changed replay conflicts, all four fixed questions complete once, score fixtures match, email preference is offered only from the persisted non-sensitive registration flag, and completed snapshots/history reject UPDATE, DELETE, and TRUNCATE. Verify sequence two cannot be claimed before sequence one succeeds and becomes dead when sequence one is dead or missing. The worker redacts succeeded outbox payloads after seven days while retaining event metadata and delivery attempts. Never log either outbox payload.

@@ -4,6 +4,8 @@ import { EventEnvelopeSchema } from "@/lib/platform/contract";
 export const CRM_OUTBOX_VERSION = "aureum-crm-outbox-2026-11-28.v1" as const;
 export const CRM_MAX_DELIVERY_ATTEMPTS = 8 as const;
 export const CRM_CLAIM_STALE_MINUTES = 5 as const;
+export const CRM_DELIVERED_PAYLOAD_RETENTION_DAYS = 7 as const;
+export const CRM_REDACTION_BATCH_SIZE = 100 as const;
 
 export const CrmOutboxEventSchema = z.object({
   id: z.uuid(),
@@ -57,5 +59,10 @@ export type CrmOutboxStore = {
     nextAttemptAt: Date;
     completedAt: Date;
   }): Promise<boolean>;
+  redactDelivered(input: {
+    before: Date;
+    now: Date;
+    limit: number;
+  }): Promise<number>;
   reconciliation(input: { now: Date; staleBefore: Date }): Promise<CrmReconciliationSummary>;
 };

@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
   CRM_CLAIM_STALE_MINUTES,
+  CRM_DELIVERED_PAYLOAD_RETENTION_DAYS,
   CRM_MAX_DELIVERY_ATTEMPTS,
+  CRM_REDACTION_BATCH_SIZE,
   type CrmOutboxStore,
 } from "@/lib/crm/contracts";
 import { CrmDeliveryError, type CrmDeliveryClient } from "@/lib/crm/delivery";
@@ -94,6 +96,14 @@ export function createCrmOutboxWorker(options: {
       if (!recorded) throw new Error("CRM outbox claim was lost before success was recorded.");
       return { eventId: event.eventId, outcome: "succeeded" as const };
     });
+    const redactionNow = now();
+    const redacted = await options.store.redactDelivered({
+      before: new Date(
+        redactionNow.getTime() - CRM_DELIVERED_PAYLOAD_RETENTION_DAYS * 24 * 60 * 60 * 1_000,
+      ),
+      now: redactionNow,
+      limit: CRM_REDACTION_BATCH_SIZE,
+    });
 
     return {
       workerId,
@@ -101,6 +111,7 @@ export function createCrmOutboxWorker(options: {
       succeeded: results.filter((result) => result.outcome === "succeeded").length,
       retryScheduled: results.filter((result) => result.outcome === "retry_scheduled").length,
       dead: results.filter((result) => result.outcome === "dead").length,
+      redacted,
       results,
     };
   };

@@ -103,10 +103,22 @@ function messageFromRow(row: unknown) {
   });
 }
 
+function registrationHasEmail(payload: Record<string, unknown>) {
+  const registration = payload.registration;
+  if (!registration || typeof registration !== "object" || Array.isArray(registration)) {
+    return false;
+  }
+  const email = (registration as Record<string, unknown>).email;
+  return typeof email === "string" && email.trim().length > 0;
+}
+
 export function createPostgresConversationStore(sql: SqlExecutor): ConversationStore {
   return {
     async createConversation(input) {
       if (input.widget) {
+        const hasRegistrationEmail = registrationHasEmail(
+          input.registrationEvent.envelope.payload,
+        );
         const rows = await sql.query(
           `WITH admission AS (
              SELECT 1 FROM chatbot_workspaces WHERE id = $18::uuid
@@ -137,8 +149,9 @@ export function createPostgresConversationStore(sql: SqlExecutor): ConversationS
            ), created_widget AS (
              INSERT INTO chatbot_widget_conversations
                (workspace_id, visitor_id, canonical_conversation_id, registration_nonce_hash,
-                registration_fingerprint, registration_phone_hash, registration_rate_hash)
-             SELECT $18::uuid, $19, conversation.id, $19, $20, $21, $22
+                registration_fingerprint, registration_phone_hash, registration_rate_hash,
+                registration_has_email)
+             SELECT $18::uuid, $19, conversation.id, $19, $20, $21, $22, $23
              FROM created_conversation conversation CROSS JOIN created_outbox
              RETURNING id
            )
@@ -152,7 +165,7 @@ export function createPostgresConversationStore(sql: SqlExecutor): ConversationS
             input.agent.agentId, input.agent.agentSlug, input.agent.versionId, input.agent.version,
             input.agent.checksum, input.agent.environment, input.agent.generation,
             input.widget.workspaceId, input.widget.nonceHash, input.widget.fingerprint,
-            input.widget.phoneHash, input.widget.rateKeyHash,
+            input.widget.phoneHash, input.widget.rateKeyHash, hasRegistrationEmail,
           ],
         );
         if (!rows[0]) throw new WidgetRegistrationRateLimitError();
