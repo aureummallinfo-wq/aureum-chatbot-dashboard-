@@ -75,30 +75,43 @@ export async function acceptInvitationForExistingUser(
 ): Promise<InvitationAcceptance> {
   if (!TOKEN_PATTERN.test(token)) return { ok: false, reason: "invalid" };
   const normalizedEmail = email.trim().toLowerCase();
-  const rows = await getSqlExecutor().query(
-    [
-      "WITH claimed AS (",
-      "  UPDATE chatbot_workspace_invitations i SET accepted_at = now()",
-      "  WHERE i.token_hash = $1 AND i.email = $3 AND i.accepted_at IS NULL",
-      "    AND i.revoked_at IS NULL AND i.expires_at > now()",
-      "    AND EXISTS (SELECT 1 FROM chatbot_users u WHERE u.id = $2 AND lower(u.email) = $3)",
-      "    AND NOT EXISTS (SELECT 1 FROM chatbot_workspace_members m WHERE m.user_id = $2 AND m.workspace_id = i.workspace_id)",
-      "  RETURNING i.workspace_id, i.role",
-      "), member AS (",
-      "  INSERT INTO chatbot_workspace_members (user_id, workspace_id, role)",
-      "  SELECT $2, workspace_id, role FROM claimed",
-      "  ON CONFLICT (user_id, workspace_id) DO NOTHING RETURNING user_id",
-      "), active AS (",
-      "  UPDATE chatbot_users u SET workspace_id = claimed.workspace_id",
-      "  FROM claimed WHERE u.id = $2 RETURNING u.id",
-      ")",
-      "SELECT active.id AS user_id, claimed.workspace_id, claimed.role",
-      "FROM active CROSS JOIN claimed LEFT JOIN member ON member.user_id = active.id",
-    ].join("\n"),
-    [invitationTokenHash(token), userId, normalizedEmail],
-  ) as Array<{ user_id: string; workspace_id: string; role: InvitationRole }>;
-  if (!rows[0]) return failureReason(token, normalizedEmail, userId);
-  return { ok: true, userId: rows[0].user_id, workspaceId: rows[0].workspace_id, role: rows[0].role };
+  try {
+    const rows = await getSqlExecutor().query(
+      [
+        "WITH claimed AS (",
+        "  UPDATE chatbot_workspace_invitations i SET accepted_at = now()",
+        "  WHERE i.token_hash = $1 AND i.email = $3 AND i.accepted_at IS NULL",
+        "    AND i.revoked_at IS NULL AND i.expires_at > now()",
+        "    AND EXISTS (SELECT 1 FROM chatbot_users u WHERE u.id = $2 AND lower(u.email) = $3)",
+        "    AND NOT EXISTS (SELECT 1 FROM chatbot_workspace_members m WHERE m.user_id = $2 AND m.workspace_id = i.workspace_id)",
+        "  RETURNING i.id, i.workspace_id, i.role",
+        "), member AS (",
+        "  INSERT INTO chatbot_workspace_members (user_id, workspace_id, role)",
+        "  SELECT $2, workspace_id, role FROM claimed",
+        // A uniqueness race must abort the entire statement, including the claimed invitation.
+        "  RETURNING user_id, workspace_id, role",
+        "), active AS (",
+        "  UPDATE chatbot_users u SET workspace_id = member.workspace_id",
+        "  FROM member WHERE u.id = member.user_id RETURNING u.id",
+        "), logged AS (",
+        "  INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id, details)",
+        "  SELECT member.workspace_id, member.user_id, 'team.invitation.accepted', 'invitation', claimed.id,",
+        "    jsonb_build_object('toRole', member.role)",
+        "  FROM member JOIN claimed ON claimed.workspace_id = member.workspace_id RETURNING id",
+        ")",
+        "SELECT member.user_id, member.workspace_id, member.role",
+        "FROM member JOIN active ON active.id = member.user_id JOIN logged ON true",
+      ].join("\n"),
+      [invitationTokenHash(token), userId, normalizedEmail],
+    ) as Array<{ user_id: string; workspace_id: string; role: InvitationRole }>;
+    if (!rows[0]) return failureReason(token, normalizedEmail, userId);
+    return { ok: true, userId: rows[0].user_id, workspaceId: rows[0].workspace_id, role: rows[0].role };
+  } catch (cause) {
+    if (cause && typeof cause === "object" && "code" in cause && cause.code === "23505") {
+      return failureReason(token, normalizedEmail, userId);
+    }
+    throw cause;
+  }
 }
 
 export async function acceptInvitationForNewUser(
@@ -115,7 +128,7 @@ export async function acceptInvitationForNewUser(
         "  WHERE i.token_hash = $1 AND i.email = $3 AND i.accepted_at IS NULL",
         "    AND i.revoked_at IS NULL AND i.expires_at > now()",
         "    AND NOT EXISTS (SELECT 1 FROM chatbot_users u WHERE lower(u.email) = $3)",
-        "  RETURNING i.workspace_id, i.role",
+        "  RETURNING i.id, i.workspace_id, i.role",
         "), created AS (",
         "  INSERT INTO chatbot_users (name, email, password_hash, role, workspace_id)",
         "  SELECT $2, $3, $4, 'member', claimed.workspace_id FROM claimed",
@@ -124,8 +137,13 @@ export async function acceptInvitationForNewUser(
         "  INSERT INTO chatbot_workspace_members (user_id, workspace_id, role)",
         "  SELECT created.id, created.workspace_id, claimed.role FROM created CROSS JOIN claimed",
         "  RETURNING user_id, workspace_id, role",
+        "), logged AS (",
+        "  INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id, details)",
+        "  SELECT member.workspace_id, member.user_id, 'team.invitation.accepted', 'invitation', claimed.id,",
+        "    jsonb_build_object('toRole', member.role)",
+        "  FROM member JOIN claimed ON claimed.workspace_id = member.workspace_id RETURNING id",
         ")",
-        "SELECT member.user_id, member.workspace_id, member.role FROM member",
+        "SELECT member.user_id, member.workspace_id, member.role FROM member JOIN logged ON true",
       ].join("\n"),
       [invitationTokenHash(token), input.name, email, input.passwordHash],
     ) as Array<{ user_id: string; workspace_id: string; role: InvitationRole }>;

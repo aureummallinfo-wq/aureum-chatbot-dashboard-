@@ -90,6 +90,7 @@ export async function createTeamInvitation(
   const hash = invitationTokenHash(token);
   const rows = await getSqlExecutor().query(
     [
+      "WITH changed AS (",
       "INSERT INTO chatbot_workspace_invitations (workspace_id, email, role, token_hash, created_by, expires_at)",
       "SELECT $1, $3, $4, $5, $2, now() + interval '7 days'",
       "FROM chatbot_workspace_members actor",
@@ -111,6 +112,13 @@ export async function createTeamInvitation(
       "AND NOT EXISTS (SELECT 1 FROM chatbot_workspace_members m JOIN chatbot_users u ON u.id = m.user_id",
       " WHERE m.workspace_id = $1 AND lower(u.email) = $3)",
       "RETURNING id, email, role, created_at, expires_at",
+      "), logged AS (",
+      "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id, details)",
+      "SELECT $1, $2, 'team.invitation.issued', 'invitation', changed.id, jsonb_build_object('toRole', changed.role)",
+      "FROM changed RETURNING id",
+      ")",
+      "SELECT changed.id, changed.email, changed.role, changed.created_at, changed.expires_at",
+      "FROM changed JOIN logged ON true",
     ].join("\n"),
     [workspaceId, userId, email, role, hash],
   ) as Array<{ id: string; email: string; role: InvitationRole; created_at: string; expires_at: string }>;
@@ -125,12 +133,18 @@ export async function createTeamInvitation(
 export async function revokeTeamInvitation(workspaceId: string, actorId: string, inviteId: string): Promise<boolean> {
   const rows = await getSqlExecutor().query(
     [
+      "WITH changed AS (",
       "UPDATE chatbot_workspace_invitations i SET revoked_at = now()",
       "WHERE i.id = $1 AND i.workspace_id = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL",
       "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor",
       " WHERE actor.user_id = $3 AND actor.workspace_id = $2",
       " AND (actor.role = 'owner' OR (actor.role = 'admin' AND i.role = 'member')))",
       "RETURNING i.id",
+      "), logged AS (",
+      "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id)",
+      "SELECT $2, $3, 'team.invitation.revoked', 'invitation', changed.id FROM changed RETURNING id",
+      ")",
+      "SELECT changed.id FROM changed JOIN logged ON true",
     ].join("\n"),
     [inviteId, workspaceId, actorId],
   );
@@ -145,16 +159,40 @@ export async function changeTeamMemberRole(
 ): Promise<{ id: string; name: string; email: string; role: TeamRole; joinedAt: string; canChangeRole: true; canRemove: true } | null> {
   const rows = await getSqlExecutor().query(
     [
+      "WITH changed AS (",
       "UPDATE chatbot_workspace_members target SET role = $4",
       "FROM chatbot_workspace_members actor, chatbot_users u",
       "WHERE target.workspace_id = $1 AND target.user_id = $3",
       "AND actor.workspace_id = $1 AND actor.user_id = $2 AND actor.role = 'owner'",
       "AND target.role <> 'owner' AND target.user_id <> $2 AND u.id = target.user_id",
+      "AND target.role IS DISTINCT FROM $4",
       "RETURNING target.user_id AS id, u.name, u.email, target.role, target.created_at AS joined_at",
+      "), logged AS (",
+      "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id, details)",
+      "SELECT $1, $2, 'team.member.role_changed', 'member', changed.id, jsonb_build_object('toRole', changed.role)",
+      "FROM changed RETURNING id",
+      ")",
+      "SELECT changed.id, changed.name, changed.email, changed.role, changed.joined_at",
+      "FROM changed JOIN logged ON true",
     ].join("\n"),
     [workspaceId, actorId, targetId, role],
   ) as MemberRow[];
-  const row = rows[0];
+  let row = rows[0];
+  if (!row) {
+    // Saving an existing role is an authorized no-op, not an activity event.
+    const unchanged = await getSqlExecutor().query(
+      [
+        "SELECT target.user_id AS id, u.name, u.email, target.role, target.created_at AS joined_at",
+        "FROM chatbot_workspace_members target JOIN chatbot_users u ON u.id = target.user_id",
+        "JOIN chatbot_workspace_members actor ON actor.workspace_id = target.workspace_id",
+        "WHERE target.workspace_id = $1 AND target.user_id = $3",
+        "AND actor.user_id = $2 AND actor.role = 'owner'",
+        "AND target.role = $4 AND target.role <> 'owner' AND target.user_id <> $2 LIMIT 1",
+      ].join("\n"),
+      [workspaceId, actorId, targetId, role],
+    ) as MemberRow[];
+    row = unchanged[0];
+  }
   if (!row) return null;
   return { id: row.id, name: row.name, email: row.email, role: row.role, joinedAt: row.joined_at, canChangeRole: true, canRemove: true };
 }
@@ -162,12 +200,18 @@ export async function changeTeamMemberRole(
 export async function removeTeamMember(workspaceId: string, actorId: string, targetId: string): Promise<boolean> {
   const rows = await getSqlExecutor().query(
     [
+      "WITH changed AS (",
       "DELETE FROM chatbot_workspace_members target USING chatbot_workspace_members actor",
       "WHERE target.workspace_id = $1 AND target.user_id = $3",
       "AND actor.workspace_id = $1 AND actor.user_id = $2",
       "AND target.role <> 'owner' AND target.user_id <> $2",
       "AND (actor.role = 'owner' OR (actor.role = 'admin' AND target.role = 'member'))",
       "RETURNING target.user_id",
+      "), logged AS (",
+      "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id)",
+      "SELECT $1, $2, 'team.member.removed', 'member', changed.user_id FROM changed RETURNING id",
+      ")",
+      "SELECT changed.user_id FROM changed JOIN logged ON true",
     ].join("\n"),
     [workspaceId, actorId, targetId],
   );

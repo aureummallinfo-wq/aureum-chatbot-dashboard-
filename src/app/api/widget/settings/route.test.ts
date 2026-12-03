@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.mocked(getSqlExecutor).mockReturnValue({ query } as never);
   vi.mocked(ensureWidgetTablesOnce).mockResolvedValue();
   query.mockImplementation(async (sql: string) => {
-    if (sql.includes("chatbot_workspace_members")) return [{ role: "owner" }];
+    if (sql.startsWith("SELECT role FROM chatbot_workspace_members")) return [{ role: "owner" }];
     return [settingsRow];
   });
 });
@@ -90,10 +90,16 @@ describe("widget settings route", () => {
       updated: true,
       settings: { botName: "Aureum Concierge", welcomeMessage: "Welcome", primaryColor: "#c8a951", avatarUrl: null },
     });
-    expect(query).toHaveBeenLastCalledWith(
-      expect.stringContaining("WHERE id = $3 RETURNING"),
-      ["New concierge", "#c8a951", "workspace-1"],
-    );
+    const [sql, args] = query.mock.calls.at(-1) as [string, unknown[]];
+    expect(sql).toContain("widget_bot_name IS DISTINCT FROM $1");
+    expect(sql).toContain("widget_primary_color IS DISTINCT FROM $2");
+    expect(sql).toContain("FROM changed JOIN logged ON true");
+    expect(sql).toContain("AND NOT EXISTS (SELECT 1 FROM changed)");
+    expect(args).toEqual([
+      "New concierge", "#c8a951", "workspace-1", "user-1",
+      JSON.stringify({ submittedFields: ["botName", "primaryColor"] }),
+    ]);
+    expect(args[4]).not.toContain("New concierge");
   });
 
   it.each([

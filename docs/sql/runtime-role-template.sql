@@ -84,6 +84,11 @@ TO :"chatbot_runtime_role";
 GRANT DELETE ON TABLE chatbot_workspace_members TO :"chatbot_runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE chatbot_workspace_invitations TO :"chatbot_runtime_role";
 
+-- Workspace Activity and Audit (0010). Existing history is immutable.
+REVOKE ALL ON TABLE chatbot_workspace_activity FROM PUBLIC;
+REVOKE ALL ON TABLE chatbot_workspace_activity FROM :"chatbot_runtime_role";
+GRANT SELECT, INSERT ON TABLE chatbot_workspace_activity TO :"chatbot_runtime_role";
+
 -- Widget tables (0008)
 GRANT SELECT, INSERT, UPDATE ON TABLE
   chatbot_widget_conversations,

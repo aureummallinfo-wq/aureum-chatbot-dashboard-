@@ -50,6 +50,8 @@ describe("Team access", () => {
     expect(inviteSql).toContain("actor.workspace_id = $1");
     expect(inviteSql).toContain("NOT EXISTS");
     expect(inviteSql).toContain("ON CONFLICT (workspace_id, email)");
+    expect(inviteSql).toContain("'team.invitation.issued'");
+    expect(inviteSql).toContain("FROM changed JOIN logged ON true");
     expect(inviteArgs[4]).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.stringify(inviteArgs)).not.toContain(created?.token);
 
@@ -59,15 +61,29 @@ describe("Team access", () => {
     expect(deleteSql).toContain("target.role <> 'owner'");
     expect(deleteSql).toContain("target.user_id <> $2");
     expect(deleteSql).toContain("actor.role = 'admin' AND target.role = 'member'");
+    expect(deleteSql).toContain("'team.member.removed'");
+    expect(deleteSql).toContain("FROM changed JOIN logged ON true");
   });
 
   it("permits role edits only for a current owner and never on an owner row", async () => {
-    query.mockResolvedValueOnce([]);
+    query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     expect(await changeTeamMemberRole("workspace-a", "admin-1", "owner-1", "member")).toBeNull();
     const [sql, args] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("actor.role = 'owner'");
     expect(sql).toContain("target.role <> 'owner'");
     expect(sql).toContain("target.user_id <> $2");
     expect(args).toEqual(["workspace-a", "admin-1", "owner-1", "member"]);
+  });
+});
+
+describe("idempotent role changes", () => {
+  it("returns the current authorized member row without creating an event", async () => {
+    query.mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "member-1", name: "Member", email: "member@example.com", role: "member", joined_at: "2026-12-02" }]);
+    expect(await changeTeamMemberRole("workspace-a", "owner-1", "member-1", "member"))
+      .toMatchObject({ id: "member-1", role: "member" });
+    expect(query.mock.calls[0][0]).toContain("target.role IS DISTINCT FROM $4");
+    expect(query.mock.calls[1][0]).toContain("target.role = $4");
+    expect(query.mock.calls[1][0]).not.toContain("INSERT INTO chatbot_workspace_activity");
   });
 });

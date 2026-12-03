@@ -46,6 +46,8 @@ describe("one-time workspace invitations", () => {
     expect(sql).toContain("i.expires_at > now()");
     expect(sql).toContain("INSERT INTO chatbot_users");
     expect(sql).toContain("INSERT INTO chatbot_workspace_members");
+    expect(sql).toContain("'team.invitation.accepted'");
+    expect(sql).toContain("FROM member JOIN logged ON true");
     expect(args).toEqual([invitationTokenHash(token), "New User", "new@example.com", "hash"]);
   });
 
@@ -59,7 +61,24 @@ describe("one-time workspace invitations", () => {
     expect(sql).toContain("u.id = $2 AND lower(u.email) = $3");
     expect(sql).toContain("NOT EXISTS (SELECT 1 FROM chatbot_workspace_members");
     expect(sql).toContain("UPDATE chatbot_users u SET workspace_id");
+    expect(sql).not.toContain("ON CONFLICT (user_id, workspace_id) DO NOTHING");
+    expect(sql).toContain("FROM member JOIN active ON active.id = member.user_id JOIN logged ON true");
     expect(args).toEqual([invitationTokenHash(token), "user-1", "user@example.com"]);
+  });
+
+  it("rolls back a concurrent membership conflict instead of accepting without a membership", async () => {
+    const token = createInvitationToken();
+    query.mockRejectedValueOnce(Object.assign(new Error("unique membership"), { code: "23505" }))
+      .mockResolvedValueOnce([{
+        id: "invite-1", workspace_id: "workspace-1", workspace_name: "Aureum",
+        email: "user@example.com", role: "member", expires_at: "2099-01-01T00:00:00Z",
+        accepted_at: null, revoked_at: null,
+      }])
+      .mockResolvedValueOnce([{ exists: 1 }]);
+    expect(await acceptInvitationForExistingUser(token, "user-1", "user@example.com"))
+      .toEqual({ ok: false, reason: "already_member" });
+    expect(query.mock.calls[0][0]).not.toContain("ON CONFLICT (user_id, workspace_id) DO NOTHING");
+    expect(query.mock.calls[0][0]).toContain("FROM member JOIN active ON active.id = member.user_id JOIN logged ON true");
   });
 
   it("does not create a user for a consumed token and reports expiration", async () => {
