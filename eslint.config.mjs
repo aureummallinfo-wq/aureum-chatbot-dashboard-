@@ -7,7 +7,9 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
+    ".module15_scope_stage/**",
     "coverage/**",
+    "crm-module15-transfer/**",
     "dify-v1.20.0/**",
     "installers/**",
     "next-env.d.ts",
