@@ -74,6 +74,13 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 - SHA-256: `E1237C59FB60CB2B5E5282D3E8915ED50C696DB0F9161C269724B2E22755AFB0`
 - Scope: consented website widget registration linked to a canonical conversation and transactional `lead.registered` CRM outbox event, per-workspace nonce idempotency, bounded registration and chat admission, and schema version 12. Existing anonymous widget rows remain visible as historical conversations but cannot authorize new chat turns.
 
+## Migration 0013
+
+- File: `0013-knowledge-review-publishing.sql`
+- SHA-256: `AD3B274F53BEEFA076844D30AB7ECC498DF80D55AAFB8FF26C731DCA1552C644`
+- Scope: draft-by-default knowledge, independent approval with expiry, immutable reviewed source/chunks, append-only review history, workspace Activity actions, schema version 13. Existing ready documents become drafts and stop supplying widget/Test Lab evidence until submitted and independently published.
+
+
 ## Staging application
 
 Run from an authorized environment with `psql` installed:
@@ -91,6 +98,7 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0009-wor
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0010-workspace-activity.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0011-workspace-api-tokens.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0012-widget-lead-handoff.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0013-knowledge-review-publishing.sql
 ```
 
 Before applying it:
@@ -113,3 +121,5 @@ For Module 11, verify that migrations 0009, 0010, then 0011 were applied to the 
 For Module 12, apply 0012 after 0009–0011 and reapply the final runtime-role template after every required table exists. Registration requires a strong configured `AUTH_SECRET`, approved website origins in `CHATBOT_ALLOWED_ORIGINS`, and the dedicated chatbot database. A registration writes the canonical lead event and linked widget row atomically. The recipient CRM must separately deploy its signed `/api/chatbot/events` receiver, configure the exact trusted chatbot workspace ID, and persist the Unassigned lead before acknowledging. A successful registration means the outbox is **pending**, not that CRM delivery succeeded. Verify a staging receiver and worker schedule before live activation; never drain preview test PII into the production CRM. The widget admits at most 120 new registrations per workspace, 3 per phone, and 12 per trusted edge IP per hour (soft concurrent limits), plus 40 claimed chat attempts per session with a three-second cooldown. Provider/storage failures can consume a claimed attempt to bound model abuse. Avoid logging contact fields or bearer/nonce values.
 
 After applying all migrations, configure the identity row, apply the runtime-role template, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, and Flow Builder tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass on staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.
+
+For Module 14, apply 0013 only against a separate staging chatbot database after 0009–0012. Reapply runtime-role-template.sql with the actual runtime role and verify chatbot_knowledge_review_events grants are SELECT/INSERT only. Review processed content as an owner/admin, submit it, and have a different active owner/admin publish it with a future expiry no more than 365 days away. Verify draft, rejected, withdrawn, and expired documents never feed the widget or Test Lab. Legacy ready documents become drafts and need explicit review before they can answer customers. Do not run this migration on the shared production/preview database without an isolated rehearsal, restore point, and planned knowledge reapproval.

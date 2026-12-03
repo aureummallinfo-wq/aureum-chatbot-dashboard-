@@ -21,10 +21,15 @@ function StatusPill({ label, tone = "neutral" }: { label: string; tone?: "good" 
   return <span className={`${styles.statusPill} ${styles[tone]}`}>{label}</span>;
 }
 
-function documentStatus(status: KnowledgeDocument["status"]) {
-  if (status === "ready") return { label: "Ready", tone: "good" as const };
-  if (status === "processing") return { label: "Processing", tone: "warning" as const };
-  return { label: "Needs attention", tone: "warning" as const };
+function documentStatus(document: KnowledgeDocument) {
+  if (document.status === "processing") return { label: "Processing", tone: "warning" as const };
+  if (document.status === "error") return { label: "Needs attention", tone: "warning" as const };
+  if (document.is_live) return { label: "Live", tone: "good" as const };
+  if (document.review_status === "published") return { label: "Expired", tone: "warning" as const };
+  if (document.review_status === "in_review") return { label: "In review", tone: "warning" as const };
+  if (document.review_status === "rejected") return { label: "Rejected", tone: "warning" as const };
+  if (document.review_status === "withdrawn") return { label: "Withdrawn", tone: "neutral" as const };
+  return { label: "Draft", tone: "neutral" as const };
 }
 
 function formatDate(value: string) {
@@ -51,7 +56,8 @@ export default async function StudioPage() {
   const documents = documentsResult.status === "fulfilled" ? documentsResult.value : null;
   const prompt = promptResult.status === "fulfilled" ? promptResult.value : null;
   const engine = engineResult.status === "fulfilled" ? engineResult.value : null;
-  const ready = documents?.filter((document) => document.status === "ready").length ?? 0;
+  const live = documents?.filter((document) => document.is_live).length ?? 0;
+  const review = documents?.filter((document) => document.review_status === "in_review").length ?? 0;
   const processing = documents?.filter((document) => document.status === "processing").length ?? 0;
   const errors = documents?.filter((document) => document.status === "error").length ?? 0;
   const engineState = engine ? enginePresentation[engine.state] : {
@@ -66,7 +72,7 @@ export default async function StudioPage() {
           <div className="pageHeroCopy">
             <PageEyebrow>AI Studio</PageEyebrow>
             <h1>Build your AI workspace</h1>
-            <p>Manage the live widget instructions, knowledge documents, and runtime from one place.</p>
+            <p>Manage live widget instructions, review knowledge before publishing, and monitor your runtime.</p>
           </div>
           <div className={styles.heroActions}>
             <Link className="button buttonPrimary" href="/studio/knowledge">
@@ -78,10 +84,10 @@ export default async function StudioPage() {
 
         <section className={styles.summary} aria-label="Studio status">
           <div className={styles.summaryItem}>
-            <span className={styles.summaryLabel}>Knowledge ready</span>
-            <strong>{documents ? ready : "—"}</strong>
+            <span className={styles.summaryLabel}>Live knowledge</span>
+            <strong>{documents ? live : "—"}</strong>
             <span className={styles.summaryNote}>
-              {documents ? `${documents.length} total · ${processing} processing · ${errors} errors` : "Document status unavailable"}
+              {documents ? `${documents.length} total · ${review} in review · ${processing} processing · ${errors} errors` : "Document status unavailable"}
             </span>
           </div>
           <div className={styles.summaryItem}>
@@ -131,11 +137,11 @@ export default async function StudioPage() {
                     <div className={styles.controlTitle}>
                       <h3>Knowledge library</h3>
                       <StatusPill
-                        label={documents === null ? "Unavailable" : ready > 0 ? `${ready} ready` : "No ready documents"}
-                        tone={documents === null || ready === 0 ? "warning" : "good"}
+                        label={documents === null ? "Unavailable" : live > 0 ? `${live} live` : "No live documents"}
+                        tone={documents === null || live === 0 ? "warning" : "good"}
                       />
                     </div>
-                    <p>Upload, review, and remove the documents used to answer visitor questions.</p>
+                    <p>Upload, review, and publish the documents that answer visitor questions.</p>
                   </div>
                   <Link className={styles.rowAction} href="/studio/knowledge">
                     Manage <Icon name="arrow" size={15} />
@@ -166,7 +172,7 @@ export default async function StudioPage() {
               ) : (
                 <ul className={styles.documentList}>
                   {documents.slice(0, 5).map((document) => {
-                    const status = documentStatus(document.status);
+                    const status = documentStatus(document);
                     return (
                       <li className={styles.documentRow} key={document.id}>
                         <span className={styles.documentIcon}><Icon name="document" size={18} /></span>

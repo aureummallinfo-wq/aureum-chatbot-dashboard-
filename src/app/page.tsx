@@ -74,9 +74,9 @@ export default async function Home() {
       href: "/conversations",
     },
     {
-      label: "Knowledge ready",
-      value: formatCount(overview?.knowledge.ready),
-      note: overview ? `${overview.knowledge.chunks} indexed chunks` : "Index status unavailable",
+      label: "Knowledge live",
+      value: formatCount(overview?.knowledge.live),
+      note: overview ? `${overview.knowledge.liveChunks} live chunks · ${overview.knowledge.unpublished} unpublished` : "Knowledge status unavailable",
       icon: "knowledge",
       tone: "gold",
       href: "/studio/knowledge",
@@ -96,7 +96,7 @@ export default async function Home() {
               <span>Website channel</span>
             </div>
             <h1>{workspace.name} overview</h1>
-            <p>Monitor customer activity, knowledge readiness, and the services powering your chatbot.</p>
+            <p>Monitor customer activity, published knowledge, and the services powering your chatbot.</p>
           </div>
           <div className="overviewHeaderActions" aria-label="Quick actions">
             <Link className="button buttonSecondary" href="/studio/test-lab"><Icon name="test" size={16} />Test chatbot</Link>
@@ -155,7 +155,7 @@ export default async function Home() {
             <div className="healthList">
               <div className="healthRow"><span className="healthIcon"><Icon name="globe" size={17} /></span><div><strong>Website widget</strong><small>Customer channel</small></div><span className="statusBadge statusSuccess"><span />Active</span></div>
               <div className="healthRow"><span className="healthIcon"><Icon name="agent" size={17} /></span><div><strong>Dify engine</strong><small>{overview?.dify.latencyMs ? `${overview.dify.latencyMs} ms check` : "Private AI engine"}</small></div><span className={`statusBadge ${dify.className}`}><span />{dify.label}</span></div>
-              <div className="healthRow"><span className="healthIcon"><Icon name="knowledge" size={17} /></span><div><strong>Knowledge index</strong><small>{overview ? `${overview.knowledge.total} documents` : "Status unavailable"}</small></div><span className={`statusBadge ${overview?.knowledge.error ? "statusWarning" : overview ? "statusSuccess" : "statusNeutral"}`}><span />{overview?.knowledge.error ? "Attention" : overview ? "Ready" : "Unknown"}</span></div>
+              <div className="healthRow"><span className="healthIcon"><Icon name="knowledge" size={17} /></span><div><strong>Knowledge library</strong><small>{overview ? `${overview.knowledge.total} documents · ${overview.knowledge.unpublished} unpublished` : "Status unavailable"}</small></div><span className={`statusBadge ${overview?.knowledge.error ? "statusWarning" : overview?.knowledge.live ? "statusSuccess" : overview ? "statusWarning" : "statusNeutral"}`}><span />{overview?.knowledge.error ? "Attention" : overview?.knowledge.live ? "Live" : overview ? "No live sources" : "Unknown"}</span></div>
               <div className="healthRow"><span className="healthIcon"><Icon name="integration" size={17} /></span><div><strong>CRM analytics</strong><small>Workspace bridge required</small></div><span className="statusBadge statusWarning"><span />Not connected</span></div>
             </div>
           </article>
@@ -189,7 +189,7 @@ export default async function Home() {
             <header className="panelHeader"><div><span className="panelKicker">Actions</span><h2>Manage your chatbot</h2><p>Jump directly into the most common tasks.</p></div></header>
             <div className="quickActionList">
               <Link href="/conversations"><span><Icon name="conversation" size={18} /></span><div><strong>Review conversations</strong><small>Inspect recent AI replies</small></div></Link>
-              <Link href="/studio/knowledge"><span><Icon name="knowledge" size={18} /></span><div><strong>Manage knowledge</strong><small>Upload and index documents</small></div></Link>
+              <Link href="/studio/knowledge"><span><Icon name="knowledge" size={18} /></span><div><strong>Manage knowledge</strong><small>Review and publish documents</small></div></Link>
               <Link href="/studio/test-lab"><span><Icon name="test" size={18} /></span><div><strong>Run a chatbot test</strong><small>Validate answers and evidence</small></div></Link>
               <Link href="/settings/widget"><span><Icon name="globe" size={18} /></span><div><strong>Customize widget</strong><small>Update appearance and content</small></div></Link>
             </div>

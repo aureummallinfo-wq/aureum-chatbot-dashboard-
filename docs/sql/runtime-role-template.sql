@@ -106,6 +106,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   chatbot_knowledge_chunks
 TO :"chatbot_runtime_role";
 
+-- Review history is append-only (0013). No UPDATE/DELETE grant.
+REVOKE ALL ON TABLE chatbot_knowledge_review_events FROM PUBLIC;
+REVOKE ALL ON TABLE chatbot_knowledge_review_events FROM :"chatbot_runtime_role";
+GRANT SELECT, INSERT ON TABLE chatbot_knowledge_review_events TO :"chatbot_runtime_role";
+
 GRANT EXECUTE ON FUNCTION
   chatbot_begin_turn(UUID, TEXT, UUID, UUID, TEXT, TIMESTAMPTZ, TIMESTAMPTZ),
   chatbot_complete_turn(UUID, TEXT, UUID, UUID, TEXT, JSONB, TIMESTAMPTZ),

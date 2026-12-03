@@ -16,10 +16,13 @@ describe("dashboard overview helpers", () => {
 
   it("summarizes document states and chunk totals", () => {
     expect(summarizeKnowledge([
-      { status: "ready", chunk_count: 8 },
-      { status: "ready", chunk_count: 5 },
-      { status: "processing", chunk_count: 0 },
-      { status: "error", chunk_count: 0 },
-    ])).toEqual({ total: 4, ready: 2, processing: 1, error: 1, chunks: 13 });
+      { status: "ready", chunk_count: 8, is_live: true },
+      { status: "ready", chunk_count: 5, is_live: false },
+      { status: "processing", chunk_count: 0, is_live: false },
+      { status: "error", chunk_count: 0, is_live: false },
+    ])).toEqual({
+      total: 4, live: 1, unpublished: 1, processing: 1, error: 1,
+      chunks: 13, liveChunks: 8,
+    });
   });
 });

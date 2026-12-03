@@ -20,6 +20,6 @@ describe("workspace knowledge search", () => {
     const [sql, params] = query.mock.calls[0];
     expect(sql).toContain("c.workspace_id = $1");
     expect(sql).toContain("d.workspace_id = $1");
-    expect(params).toEqual(["ws-a", "%اسٹوڈیو%", "%قیمت%"]);
+    expect(params).toEqual(["ws-a", "%اسٹوڈیو%", "%قیمت%", 5]);
   });
 });

@@ -11,52 +11,37 @@ export function chunkText(text: string): Array<{ content: string; tokenCount: nu
   const cleaned = text.replace(/\r\n/g, "\n").trim();
   if (!cleaned) return [];
 
-  // Split by double newlines (paragraphs) or markdown headings
-  const sections = cleaned.split(/\n(?=#{1,3}\s)|(?:\n\s*\n)/);
   const chunks: Array<{ content: string; tokenCount: number }> = [];
-  let currentChunk = "";
+  let start = 0;
 
-  for (const section of sections) {
-    const trimmed = section.trim();
-    if (!trimmed) continue;
+  while (start < cleaned.length) {
+    let end = Math.min(start + MAX_CHUNK_CHARS, cleaned.length);
+    if (end < cleaned.length) {
+      const window = cleaned.slice(start, end);
+      const softStart = MAX_CHUNK_CHARS - 350;
+      const paragraph = window.lastIndexOf("\n\n");
+      const tail = window.slice(softStart);
+      const sentences = [...tail.matchAll(/[.!?؟۔]\s+/g)];
+      const lastSentence = sentences.at(-1);
+      const sentence = lastSentence?.index === undefined
+        ? -1
+        : softStart + lastSentence.index + lastSentence[0].length;
+      const whitespace = Math.max(window.lastIndexOf(" "), window.lastIndexOf("\n"), window.lastIndexOf("\t"));
+      if (paragraph >= softStart) end = start + paragraph + 2;
+      else if (sentence >= softStart) end = start + sentence;
+      else if (whitespace >= softStart) end = start + whitespace + 1;
 
-    if (currentChunk.length + trimmed.length + 1 > MAX_CHUNK_CHARS && currentChunk) {
-      chunks.push({ content: currentChunk.trim(), tokenCount: estimateTokens(currentChunk) });
-      // Keep overlap from end of previous chunk
-      const overlapStart = Math.max(0, currentChunk.length - OVERLAP_CHARS);
-      currentChunk = currentChunk.slice(overlapStart).trim() + "\n\n" + trimmed;
-    } else {
-      currentChunk += (currentChunk ? "\n\n" : "") + trimmed;
+      // Never split a surrogate pair (emoji and other supplementary scripts).
+      if (/[\uD800-\uDBFF]/.test(cleaned[end - 1])) end--;
     }
-  }
+    const content = cleaned.slice(start, end).trim();
+    if (content) chunks.push({ content, tokenCount: estimateTokens(content) });
+    if (end >= cleaned.length) break;
 
-  if (currentChunk.trim()) {
-    chunks.push({ content: currentChunk.trim(), tokenCount: estimateTokens(currentChunk) });
+    start = Math.max(start + 1, end - OVERLAP_CHARS);
+    if (/[\uDC00-\uDFFF]/.test(cleaned[start])) start--;
   }
-
-  // Handle very long chunks by splitting on sentence boundaries
-  const result: Array<{ content: string; tokenCount: number }> = [];
-  for (const chunk of chunks) {
-    if (chunk.content.length <= MAX_CHUNK_CHARS * 1.5) {
-      result.push(chunk);
-    } else {
-      const sentences = chunk.content.split(/(?<=[.!?])\s+/);
-      let sub = "";
-      for (const sentence of sentences) {
-        if (sub.length + sentence.length > MAX_CHUNK_CHARS && sub) {
-          result.push({ content: sub.trim(), tokenCount: estimateTokens(sub) });
-          sub = sentence;
-        } else {
-          sub += (sub ? " " : "") + sentence;
-        }
-      }
-      if (sub.trim()) {
-        result.push({ content: sub.trim(), tokenCount: estimateTokens(sub) });
-      }
-    }
-  }
-
-  return result;
+  return chunks;
 }
 
 export function extractTitle(content: string, fileName: string): string {

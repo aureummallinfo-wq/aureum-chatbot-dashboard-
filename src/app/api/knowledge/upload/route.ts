@@ -10,7 +10,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_EXTENSIONS = new Set([".txt", ".md", ".pdf", ".docx"]);
 
 function errorResponse(status: number, message: string) {
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -37,6 +37,10 @@ export async function POST(request: Request) {
   const file = formData.get("file");
   if (!file || !(file instanceof File)) {
     return errorResponse(400, "No file provided. Send a 'file' field.");
+  }
+
+  if (!file.name.trim() || file.name.length > 255 || /[\x00-\x1f]/.test(file.name)) {
+    return errorResponse(400, "File name must be 1–255 printable characters.");
   }
 
   const ext = "." + file.name.split(".").pop()?.toLowerCase();
@@ -67,8 +71,25 @@ export async function POST(request: Request) {
     return errorResponse(400, "File appears to be empty or could not be read.");
   }
 
-  const title = (formData.get("title") as string) || extractTitle(textContent, file.name);
-  const category = (formData.get("category") as string) || extractCategory(textContent);
+  const suppliedTitle = formData.get("title");
+  const suppliedCategory = formData.get("category");
+  if ((suppliedTitle !== null && typeof suppliedTitle !== "string")
+    || (suppliedCategory !== null && typeof suppliedCategory !== "string")) {
+    return errorResponse(400, "Title and category must be text.");
+  }
+  if ((typeof suppliedTitle === "string" && suppliedTitle.length > 200)
+    || (typeof suppliedCategory === "string" && suppliedCategory.length > 100)) {
+    return errorResponse(400, "Title or category is too long.");
+  }
+  const title = (typeof suppliedTitle === "string" && suppliedTitle.trim()
+    ? suppliedTitle.trim()
+    : extractTitle(textContent, file.name).trim().slice(0, 200));
+  const category = (typeof suppliedCategory === "string" && suppliedCategory.trim()
+    ? suppliedCategory.trim()
+    : extractCategory(textContent).trim().slice(0, 100));
+  if (!title || !category) {
+    return errorResponse(400, "Title and category are required.");
+  }
 
   try {
     const documentId = await insertDocument(
@@ -78,6 +99,7 @@ export async function POST(request: Request) {
       file.name,
       ext.slice(1),
       textContent,
+      session.userId,
     );
 
     // Chunk and store
@@ -92,7 +114,8 @@ export async function POST(request: Request) {
         fileName: file.name,
         chunkCount: chunks.length,
         status: "ready",
-      });
+        reviewStatus: "draft",
+      }, { headers: { "Cache-Control": "private, no-store" } });
     } catch {
       await markDocumentError(documentId);
       return errorResponse(500, "Failed to process document chunks.");
