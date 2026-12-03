@@ -36,6 +36,11 @@ type ConversationListResponse = {
   summary: InboxSummary;
 };
 
+type ConversationDetailResponse = {
+  conversation?: Pick<ConversationSummary, "id" | "visitor_id" | "created_at" | "updated_at">;
+  messages?: Message[];
+};
+
 type LastRoleFilter = "all" | "user" | "assistant";
 type SortOrder = "recent" | "oldest";
 type InboxIconName = "activity" | "back" | "bot" | "copy" | "download" | "inbox" | "messages" | "refresh" | "search" | "user";
@@ -182,6 +187,7 @@ export function ConversationsDashboard() {
   const listRequest = useRef(0);
   const messageRequest = useRef(0);
   const threadBodyRef = useRef<HTMLDivElement>(null);
+  const shouldScrollThread = useRef(false);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setQuery(search.trim()), 250);
@@ -216,6 +222,11 @@ export function ConversationsDashboard() {
       setFilteredTotal(Number(data.filteredTotal ?? data.total ?? rows.length));
       setSummary(data.summary ?? { total: Number(data.total ?? rows.length), active24h: 0, messages: 0, visitorLast: 0 });
       setLastUpdated(data.generatedAt ?? new Date().toISOString());
+      setSelectedConversation((current) => {
+        if (!current) return current;
+        const refreshed = rows.find((conversation) => conversation.id === current.id);
+        return refreshed ? { ...current, ...refreshed } : current;
+      });
       setListError(null);
       hasLoaded.current = true;
     } catch (error) {
@@ -231,38 +242,77 @@ export function ConversationsDashboard() {
   }, [lastRole, query, sortOrder]);
 
   useEffect(() => {
-    void loadConversations();
+    const initialLoad = window.setTimeout(() => void loadConversations(), 0);
     const interval = window.setInterval(() => void loadConversations({ quiet: true }), 30_000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(initialLoad);
+      window.clearInterval(interval);
+    };
   }, [loadConversations]);
 
   useEffect(() => {
-    if (!messagesLoading && messages.length > 0 && threadBodyRef.current) {
+    if (!messagesLoading && messages.length > 0 && threadBodyRef.current && shouldScrollThread.current) {
       threadBodyRef.current.scrollTop = threadBodyRef.current.scrollHeight;
+      shouldScrollThread.current = false;
     }
   }, [messages, messagesLoading]);
 
-  const selectConversation = useCallback(async (conversation: ConversationSummary) => {
+  const loadTranscript = useCallback(async (conversationId: string, options: { quiet?: boolean } = {}) => {
+    const { quiet = false } = options;
     const requestId = ++messageRequest.current;
+    if (quiet) {
+      const thread = threadBodyRef.current;
+      shouldScrollThread.current = !thread
+        || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 96;
+    } else {
+      shouldScrollThread.current = true;
+      setMessageError(null);
+      setMessagesLoading(true);
+      setCopied(false);
+    }
+    try {
+      const response = await fetch(`/api/dashboard/conversations/${encodeURIComponent(conversationId)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(response.status === 404 ? "This conversation is no longer available." : "The transcript could not be loaded.");
+      const data = await response.json() as ConversationDetailResponse;
+      if (requestId !== messageRequest.current) return;
+      const nextMessages = Array.isArray(data.messages) ? data.messages : [];
+      const latestMessage = nextMessages[nextMessages.length - 1];
+      setMessages(nextMessages);
+      setSelectedConversation((current) => {
+        if (!current || current.id !== conversationId) return current;
+        return {
+          ...current,
+          ...data.conversation,
+          message_count: nextMessages.length,
+          last_message: latestMessage?.content ?? current.last_message,
+          last_message_role: latestMessage?.role ?? current.last_message_role,
+        };
+      });
+      setMessageError(null);
+    } catch (error) {
+      if (requestId !== messageRequest.current || quiet) return;
+      setMessageError(error instanceof Error ? error.message : "The transcript could not be loaded.");
+    } finally {
+      if (requestId === messageRequest.current && !quiet) setMessagesLoading(false);
+    }
+  }, []);
+
+  function selectConversation(conversation: ConversationSummary) {
     setSelectedId(conversation.id);
     setSelectedConversation(conversation);
     setMessages([]);
     setMessageError(null);
-    setMessagesLoading(true);
-    setCopied(false);
-    try {
-      const response = await fetch(`/api/dashboard/conversations/${encodeURIComponent(conversation.id)}`, { cache: "no-store" });
-      if (!response.ok) throw new Error(response.status === 404 ? "This conversation is no longer available." : "The transcript could not be loaded.");
-      const data = await response.json() as { messages?: Message[] };
-      if (requestId !== messageRequest.current) return;
-      setMessages(Array.isArray(data.messages) ? data.messages : []);
-    } catch (error) {
-      if (requestId !== messageRequest.current) return;
-      setMessageError(error instanceof Error ? error.message : "The transcript could not be loaded.");
-    } finally {
-      if (requestId === messageRequest.current) setMessagesLoading(false);
-    }
-  }, []);
+    void loadTranscript(conversation.id);
+  }
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const interval = window.setInterval(
+      () => void loadTranscript(selectedId, { quiet: true }),
+      30_000,
+    );
+    return () => window.clearInterval(interval);
+  }, [loadTranscript, selectedId]);
 
   function closeMobileThread() {
     messageRequest.current += 1;
@@ -377,7 +427,7 @@ export function ConversationsDashboard() {
                       className={styles.conversationItem}
                       data-selected={isSelected ? "true" : "false"}
                       key={conversation.id}
-                      onClick={() => void selectConversation(conversation)}
+                      onClick={() => selectConversation(conversation)}
                       type="button"
                     >
                       <span className={styles.visitorAvatar}>V</span>
@@ -435,7 +485,7 @@ export function ConversationsDashboard() {
                 {messagesLoading ? (
                   <div aria-label="Loading transcript" className={styles.messageSkeletons}><span /><span /><span /><span /></div>
                 ) : messageError ? (
-                  <div className={styles.threadError}><strong>Transcript unavailable</strong><p>{messageError}</p><button className={styles.secondaryButton} onClick={() => void selectConversation(selectedConversation)} type="button"><InboxIcon name="refresh" size={15} />Try again</button></div>
+                  <div className={styles.threadError}><strong>Transcript unavailable</strong><p>{messageError}</p><button className={styles.secondaryButton} onClick={() => void loadTranscript(selectedConversation.id)} type="button"><InboxIcon name="refresh" size={15} />Try again</button></div>
                 ) : messages.length === 0 ? (
                   <div className={styles.threadError}><strong>No messages yet</strong><p>This conversation was created but no transcript has been stored.</p></div>
                 ) : (

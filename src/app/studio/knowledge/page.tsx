@@ -39,6 +39,16 @@ export default async function KnowledgePage() {
         }, {}),
       ).sort((a, b) => b[1] - a[1])
     : [];
+  const initialDocuments = documents?.map((document) => ({
+    id: document.id,
+    title: document.title,
+    category: document.category,
+    file_name: document.file_name,
+    file_type: document.file_type,
+    chunk_count: document.chunk_count,
+    status: document.status,
+    created_at: document.created_at,
+  }));
 
   return (
     <DashboardShell active="knowledge">
@@ -100,7 +110,7 @@ export default async function KnowledgePage() {
               </div>
               <span className="statusBadge statusNeutral"><span />Workspace scoped</span>
             </div>
-            <KnowledgeUpload />
+            <KnowledgeUpload initialDocuments={initialDocuments} />
           </section>
 
           <aside className={styles.aside} aria-label="Knowledge details">

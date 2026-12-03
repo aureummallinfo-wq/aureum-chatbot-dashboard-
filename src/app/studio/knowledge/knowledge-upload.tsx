@@ -15,6 +15,10 @@ type Document = {
   created_at: string;
 };
 
+type KnowledgeUploadProps = {
+  initialDocuments?: Document[];
+};
+
 const CATEGORIES = [
   { value: "general", label: "General" },
   { value: "real-estate", label: "Real Estate & Properties" },
@@ -45,14 +49,15 @@ function dateLabel(value: string) {
     : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
 }
 
-export function KnowledgeUpload() {
+export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
   const router = useRouter();
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [documents, setDocuments] = useState<Document[]>(() => initialDocuments ?? []);
+  const [loading, setLoading] = useState(initialDocuments === undefined);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("general");
   const [search, setSearch] = useState("");
@@ -69,28 +74,31 @@ export function KnowledgeUpload() {
         throw new Error(data.error || "Could not load documents.");
       }
       setDocuments(data.documents);
-      setError(null);
+      setLoadError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load documents. Try again.");
+      setLoadError(cause instanceof Error ? cause.message : "Could not load documents. Try again.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    if (initialDocuments !== undefined) return;
     const timeout = window.setTimeout(() => { void fetchDocuments(); }, 0);
     return () => window.clearTimeout(timeout);
-  }, [fetchDocuments]);
+  }, [fetchDocuments, initialDocuments]);
 
   async function uploadFile(file: File) {
     if (uploading) return;
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!allowedExtensions.has(extension)) {
       setError("Use a .md, .txt, .pdf, or .docx file.");
+      setSuccess(null);
       return;
     }
     if (file.size > maxFileSize) {
       setError("File exceeds the 5 MB limit.");
+      setSuccess(null);
       return;
     }
     setUploading(true);
@@ -192,6 +200,7 @@ export function KnowledgeUpload() {
       </div>
 
       {error && <div className={`${styles.feedback} ${styles.feedbackError}`} role="alert">{error}</div>}
+      {loadError && documents.length > 0 && <div className={`${styles.feedback} ${styles.feedbackError}`} role="alert">{loadError}</div>}
       {success && <div className={`${styles.feedback} ${styles.feedbackSuccess}`} role="status">{success}</div>}
 
       <div className={styles.libraryHeader} id="library">
@@ -225,9 +234,9 @@ export function KnowledgeUpload() {
         <div className={styles.emptyState} role="status">Loading documents…</div>
       ) : documents.length === 0 ? (
         <div className={styles.emptyState}>
-          <strong>{error ? "Could not load documents" : "No documents yet"}</strong>
-          {error ? "Check the connection and try again." : "Upload a source file to make its facts available to the chatbot."}
-          {error && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
+          <strong>{loadError ? "Could not load documents" : "No documents yet"}</strong>
+          {loadError ? "Check the connection and try again." : "Upload a source file to make its facts available to the chatbot."}
+          {loadError && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
         </div>
       ) : visibleDocuments.length === 0 ? (
         <div className={styles.emptyState}><strong>No matching documents</strong>Adjust the search or filters to see more results.</div>
