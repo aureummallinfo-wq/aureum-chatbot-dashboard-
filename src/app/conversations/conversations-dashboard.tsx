@@ -12,7 +12,11 @@ type ConversationSummary = {
   last_message: string | null;
   last_message_role: "user" | "assistant" | null;
   first_user_message: string | null;
+  crm_sync_status: CrmSyncStatus;
+  crm_sync_attempts: number;
+  crm_last_error_code: string | null;
 };
+type CrmSyncStatus = "pending" | "processing" | "succeeded" | "dead" | "unregistered" | "unavailable";
 
 type Message = {
   id: string;
@@ -26,6 +30,7 @@ type InboxSummary = {
   active24h: number;
   messages: number;
   visitorLast: number;
+  crm: { pending: number; processing: number; succeeded: number; dead: number };
 };
 
 type ConversationListResponse = {
@@ -37,6 +42,7 @@ type ConversationListResponse = {
 };
 
 type LastRoleFilter = "all" | "user" | "assistant";
+type CrmFilter = "all" | CrmSyncStatus;
 type SortOrder = "recent" | "oldest";
 type InboxIconName = "activity" | "back" | "bot" | "copy" | "download" | "inbox" | "messages" | "refresh" | "search" | "user";
 
@@ -115,6 +121,17 @@ function visitorLabel(visitorId: string): string {
   return `Visitor ${clean.slice(0, 6).toUpperCase() || "Guest"}`;
 }
 
+function crmDelivery(status: CrmSyncStatus) {
+  switch (status) {
+    case "pending": return { label: "Queued", description: "Lead is saved and queued for CRM delivery." };
+    case "processing": return { label: "Sending", description: "CRM delivery is in progress." };
+    case "succeeded": return { label: "Synced", description: "CRM acknowledged this lead." };
+    case "dead": return { label: "Needs review", description: "CRM delivery stopped after retries. Review the outbox before reprocessing." };
+    case "unregistered": return { label: "Legacy chat", description: "This chat predates the lead registration flow and has no CRM handoff." };
+    default: return { label: "Sync unavailable", description: "Lead registration exists, but its CRM delivery record is unavailable." };
+  }
+}
+
 function previewText(value: string | null): string {
   if (!value) return "No messages yet";
   return value.replace(/\s+/g, " ").trim();
@@ -159,11 +176,12 @@ function MetricCard({ icon, label, value, note, tone }: { icon: InboxIconName; l
 
 export function ConversationsDashboard() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [summary, setSummary] = useState<InboxSummary>({ total: 0, active24h: 0, messages: 0, visitorLast: 0 });
+  const [summary, setSummary] = useState<InboxSummary>({ total: 0, active24h: 0, messages: 0, visitorLast: 0, crm: { pending: 0, processing: 0, succeeded: 0, dead: 0 } });
   const [filteredTotal, setFilteredTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [lastRole, setLastRole] = useState<LastRoleFilter>("all");
+  const [crmFilter, setCrmFilter] = useState<CrmFilter>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("recent");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -203,18 +221,20 @@ export function ConversationsDashboard() {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset), order: sortOrder });
       if (query) params.set("search", query);
       if (lastRole !== "all") params.set("lastRole", lastRole);
+      if (crmFilter !== "all") params.set("crmStatus", crmFilter);
       const response = await fetch(`/api/dashboard/conversations?${params.toString()}`, { cache: "no-store" });
       if (!response.ok) throw new Error(response.status === 401 ? "Your session has expired. Sign in again to continue." : "The conversation inbox could not be loaded.");
       const data = await response.json() as ConversationListResponse;
       if (requestId !== listRequest.current) return;
       const rows = Array.isArray(data.conversations) ? data.conversations : [];
+      setSelectedConversation((current) => current ? rows.find((row) => row.id === current.id) ?? current : null);
       setConversations((current) => {
         if (!append) return rows;
         const existing = new Set(current.map((conversation) => conversation.id));
         return [...current, ...rows.filter((conversation) => !existing.has(conversation.id))];
       });
       setFilteredTotal(Number(data.filteredTotal ?? data.total ?? rows.length));
-      setSummary(data.summary ?? { total: Number(data.total ?? rows.length), active24h: 0, messages: 0, visitorLast: 0 });
+      setSummary(data.summary ?? { total: Number(data.total ?? rows.length), active24h: 0, messages: 0, visitorLast: 0, crm: { pending: 0, processing: 0, succeeded: 0, dead: 0 } });
       setLastUpdated(data.generatedAt ?? new Date().toISOString());
       setListError(null);
       hasLoaded.current = true;
@@ -228,7 +248,7 @@ export function ConversationsDashboard() {
         setLoadingMore(false);
       }
     }
-  }, [lastRole, query, sortOrder]);
+  }, [crmFilter, lastRole, query, sortOrder]);
 
   useEffect(() => {
     const initial = window.setTimeout(() => void loadConversations(), 0);
@@ -256,9 +276,10 @@ export function ConversationsDashboard() {
     try {
       const response = await fetch(`/api/dashboard/conversations/${encodeURIComponent(conversation.id)}`, { cache: "no-store" });
       if (!response.ok) throw new Error(response.status === 404 ? "This conversation is no longer available." : "The transcript could not be loaded.");
-      const data = await response.json() as { messages?: Message[] };
+      const data = await response.json() as { conversation?: ConversationSummary; messages?: Message[] };
       if (requestId !== messageRequest.current) return;
       setMessages(Array.isArray(data.messages) ? data.messages : []);
+      if (data.conversation?.id === conversation.id) setSelectedConversation((current) => current?.id === conversation.id ? { ...current, ...data.conversation } : current);
     } catch (error) {
       if (requestId !== messageRequest.current) return;
       setMessageError(error instanceof Error ? error.message : "The transcript could not be loaded.");
@@ -299,7 +320,7 @@ export function ConversationsDashboard() {
     URL.revokeObjectURL(url);
   }
 
-  const resultLabel = query || lastRole !== "all"
+  const resultLabel = query || lastRole !== "all" || crmFilter !== "all"
     ? `${filteredTotal.toLocaleString()} matching ${filteredTotal === 1 ? "conversation" : "conversations"}`
     : `${filteredTotal.toLocaleString()} ${filteredTotal === 1 ? "conversation" : "conversations"}`;
 
@@ -310,6 +331,15 @@ export function ConversationsDashboard() {
         <MetricCard icon="activity" label="Active in 24 hours" value={summary.active24h} note="Recent visitor activity" tone="emerald" />
         <MetricCard icon="messages" label="Messages" value={summary.messages} note="Across all transcripts" tone="violet" />
         <MetricCard icon="user" label="Visitor sent last" value={summary.visitorLast} note="Review recommended" tone="gold" />
+      </section>
+
+      <section aria-label="CRM lead delivery" className={styles.crmSummary}>
+        <div><strong>CRM lead delivery</strong><span>Registration queues a lead; delivery is confirmed only after CRM acknowledges it.</span></div>
+        <div className={styles.crmTotals}>
+          <span><b>{(summary.crm?.pending ?? 0) + (summary.crm?.processing ?? 0)}</b> queued</span>
+          <span><b>{summary.crm?.succeeded ?? 0}</b> synced</span>
+          <span data-alert={(summary.crm?.dead ?? 0) > 0 ? "true" : "false"}><b>{summary.crm?.dead ?? 0}</b> needs review</span>
+        </div>
       </section>
 
       <section aria-label="Conversation inbox controls" className={styles.toolbar}>
@@ -323,6 +353,18 @@ export function ConversationsDashboard() {
             <span className={styles.visuallyHidden}>Search conversation messages</span>
             <InboxIcon name="search" size={16} />
             <input onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" type="search" value={search} />
+          </label>
+          <label className={styles.crmFilter}>
+            <span className={styles.visuallyHidden}>Filter by CRM delivery status</span>
+            <select onChange={(event) => setCrmFilter(event.target.value as CrmFilter)} value={crmFilter}>
+              <option value="all">All CRM states</option>
+              <option value="pending">Queued</option>
+              <option value="processing">Sending</option>
+              <option value="succeeded">Synced</option>
+              <option value="dead">Needs review</option>
+              <option value="unregistered">Legacy chat</option>
+              <option value="unavailable">Sync unavailable</option>
+            </select>
           </label>
           <label className={styles.sortField}>
             <span className={styles.visuallyHidden}>Sort conversations</span>
@@ -363,10 +405,10 @@ export function ConversationsDashboard() {
               </div>
             ) : conversations.length === 0 ? (
               <div className={styles.emptyState}>
-                <span className={styles.emptyIcon}><InboxIcon name={query || lastRole !== "all" ? "search" : "inbox"} size={25} /></span>
-                <strong>{query || lastRole !== "all" ? "No matching conversations" : "Your inbox is ready"}</strong>
-                <p>{query || lastRole !== "all" ? "Adjust the search or sender filter to see more results." : "New website conversations will appear here automatically."}</p>
-                {query || lastRole !== "all" ? <button className={styles.textButton} onClick={() => { setSearch(""); setLastRole("all"); }} type="button">Clear filters</button> : null}
+                <span className={styles.emptyIcon}><InboxIcon name={query || lastRole !== "all" || crmFilter !== "all" ? "search" : "inbox"} size={25} /></span>
+                <strong>{query || lastRole !== "all" || crmFilter !== "all" ? "No matching conversations" : "Your inbox is ready"}</strong>
+                <p>{query || lastRole !== "all" || crmFilter !== "all" ? "Adjust the filters to see more results." : "New website conversations will appear here automatically."}</p>
+                {query || lastRole !== "all" || crmFilter !== "all" ? <button className={styles.textButton} onClick={() => { setSearch(""); setLastRole("all"); setCrmFilter("all"); }} type="button">Clear filters</button> : null}
               </div>
             ) : (
               <div className={styles.conversationList}>
@@ -375,7 +417,7 @@ export function ConversationsDashboard() {
                   const isSelected = selectedId === conversation.id;
                   return (
                     <button
-                      aria-label={`${visitorLabel(conversation.visitor_id)}, ${conversation.message_count} messages, updated ${relativeTime(conversation.updated_at)}`}
+                      aria-label={`${visitorLabel(conversation.visitor_id)}, CRM ${crmDelivery(conversation.crm_sync_status).label}, ${conversation.message_count} messages, updated ${relativeTime(conversation.updated_at)}`}
                       aria-pressed={isSelected}
                       className={styles.conversationItem}
                       data-selected={isSelected ? "true" : "false"}
@@ -389,6 +431,7 @@ export function ConversationsDashboard() {
                         <span className={styles.conversationPreview}>{previewText(conversation.last_message)}</span>
                         <span className={styles.conversationMeta}>
                           <span className={`${styles.activityBadge} ${styles[`activityBadge_${state.tone}`]}`}><i aria-hidden="true" />{state.label}</span>
+                          <span className={styles.crmBadge} data-status={conversation.crm_sync_status}>{crmDelivery(conversation.crm_sync_status).label}</span>
                           <span>{conversation.message_count} {conversation.message_count === 1 ? "message" : "messages"}</span>
                           <span>{conversation.last_message_role === "user" ? "Visitor last" : conversation.last_message_role === "assistant" ? "AI replied" : "No reply"}</span>
                         </span>
@@ -432,6 +475,10 @@ export function ConversationsDashboard() {
                 <span><i aria-hidden="true" />Website</span>
                 <span>{selectedConversation.message_count} {selectedConversation.message_count === 1 ? "message" : "messages"}</span>
                 <span className={styles.aiMode}><InboxIcon name="bot" size={14} />AI-only replies</span>
+              </div>
+              <div className={styles.crmDeliveryPanel} data-status={selectedConversation.crm_sync_status} role="status">
+                <span className={styles.crmBadge} data-status={selectedConversation.crm_sync_status}>{crmDelivery(selectedConversation.crm_sync_status).label}</span>
+                <span>{crmDelivery(selectedConversation.crm_sync_status).description}{selectedConversation.crm_sync_status === "dead" ? ` Attempts: ${selectedConversation.crm_sync_attempts}.${selectedConversation.crm_last_error_code ? ` Last error: ${selectedConversation.crm_last_error_code}.` : ""}` : ""}</span>
               </div>
 
               <div className={styles.threadBody} ref={threadBodyRef}>
