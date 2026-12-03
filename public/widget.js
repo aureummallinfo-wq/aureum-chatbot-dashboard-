@@ -615,12 +615,18 @@
               statusEl.textContent = t("waitStatus");
               addMessage("assistant", t("waitSeconds").replace("{seconds}", String(seconds)));
               if (isOpen) inputEl.focus();
-              window.setTimeout(function () {
-                if (!sessionToken || isTurnLimited || Date.now() < cooldownUntil) return;
+              function finishCooldown() {
+                if (!sessionToken || isTurnLimited) return;
+                var remaining = cooldownUntil - Date.now();
+                if (remaining > 0) {
+                  window.setTimeout(finishCooldown, remaining + 25);
+                  return;
+                }
                 statusEl.textContent = t("askStatus");
                 languageSelect.disabled = false;
-                sendBtn.disabled = !sessionToken || !inputEl.value.trim();
-              }, seconds * 1000);
+                sendBtn.disabled = !inputEl.value.trim();
+              }
+              window.setTimeout(finishCooldown, seconds * 1000 + 25);
             }
             throw new Error("Chat limit handled");
           });

@@ -40,7 +40,7 @@ function fakeElement() {
   };
 }
 
-async function fixture(register, { storage = new Map(), resume, chat } = {}) {
+async function fixture(register, { storage = new Map(), resume, chat, clock } = {}) {
   const names = [
     ".aw-bubble", ".aw-panel", ".aw-close", ".aw-intake", ".aw-lead-form",
     ".aw-form-error", ".aw-config-error", ".aw-retry", ".aw-start",
@@ -94,9 +94,11 @@ async function fixture(register, { storage = new Map(), resume, chat } = {}) {
     setItem: (name, value) => storage.set(name, value),
     removeItem: (name) => storage.delete(name),
   };
-  runInNewContext(script, { document, window: { crypto: webcrypto, sessionStorage, setTimeout: vi.fn() }, fetch, console, Uint8Array, btoa, TextDecoder, decodeURIComponent });
+  const timers = [];
+  const schedule = vi.fn((callback, delay) => { timers.push({ callback, delay }); return timers.length; });
+  runInNewContext(script, { document, window: { crypto: webcrypto, sessionStorage, setTimeout: schedule }, fetch, console, Uint8Array, btoa, TextDecoder, decodeURIComponent, Date: clock ? { now: () => clock.now } : Date });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  return { elements, fetch, storage };
+  return { elements, fetch, storage, timers };
 }
 
 describe("embedded widget lead gate", () => {
@@ -217,12 +219,13 @@ describe("embedded widget lead gate", () => {
   });
 
   it("keeps the unsent draft and explains a short chat cooldown", async () => {
-    const { elements, fetch } = await fixture(async () => ({
+    const clock = { now: 1000 };
+    const { elements, fetch, timers } = await fixture(async () => ({
       ok: true, json: async () => ({ conversationId: "00000000-0000-4000-8000-000000000012", sessionToken: "A".repeat(43) }),
     }), { chat: async () => ({
       ok: false, status: 429, headers: { get: () => "3" },
       json: async () => ({ error: { code: "cooldown", message: "Wait" } }),
-    }) });
+    }), clock });
     elements["#aw-lead-name"].value = "Aureum Visitor";
     elements["#aw-lead-phone"].value = "03001234567";
     elements[".aw-consent-input"].checked = true;
@@ -240,6 +243,15 @@ describe("embedded widget lead gate", () => {
     expect(elements[".aw-messages"].children.some((item) => item.textContent === "My next question")).toBe(false);
     expect(elements[".aw-messages"].children.at(-1).textContent).toMatch(/wait 3 seconds/i);
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/api/widget/chat"))).toHaveLength(1);
+    expect(timers).toHaveLength(1);
+    timers[0].callback(); // A timer may run before the deadline due to clock drift.
+    expect(timers).toHaveLength(2);
+    expect(elements[".aw-language-select"].disabled).toBe(true);
+    clock.now = 4000;
+    timers[1].callback();
+    expect(elements[".aw-status"].textContent).toMatch(/ask/i);
+    expect(elements[".aw-language-select"].disabled).toBe(false);
+    expect(elements[".aw-send"].disabled).toBe(false);
   });
 
   it("preserves a capped chat draft and offers a new consented conversation", async () => {
