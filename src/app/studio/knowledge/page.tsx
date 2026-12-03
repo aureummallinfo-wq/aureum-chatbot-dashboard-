@@ -68,24 +68,24 @@ export default async function KnowledgePage() {
         <section className={styles.summary} aria-label="Knowledge status">
           <div className={styles.summaryCard}>
             <span>Documents</span>
-            <strong>{documents === null ? "-" : documents.length}</strong>
+            <strong>{documents === null ? "—" : documents.length}</strong>
             <small>In this workspace</small>
           </div>
           <div className={styles.summaryCard}>
             <span>Ready</span>
-            <strong>{documents === null ? "-" : ready}</strong>
+            <strong>{documents === null ? "—" : ready}</strong>
             <small>Available to retrieval</small>
           </div>
           <div className={styles.summaryCard}>
             <span>Processing / failed</span>
             <strong className={failed > 0 ? styles.attention : undefined}>
-              {documents === null ? "-" : `${processing} / ${failed}`}
+              {documents === null ? "—" : `${processing} / ${failed}`}
             </strong>
             <small>Review failed uploads</small>
           </div>
           <div className={styles.summaryCard}>
             <span>Text chunks</span>
-            <strong>{documents === null ? "-" : chunks}</strong>
+            <strong>{documents === null ? "—" : chunks}</strong>
             <small>Stored across documents</small>
           </div>
         </section>
