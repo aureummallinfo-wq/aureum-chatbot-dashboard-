@@ -11,7 +11,7 @@ beforeEach(() => {
 
 describe("knowledge activity", () => {
   it("records ready only after chunks succeed, in the same SQL statement as the status transition", async () => {
-    query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "document-1" }]);
+    query.mockResolvedValueOnce([{ inserted_count: 1 }]).mockResolvedValueOnce([{ id: "document-1" }]);
     await insertChunks("document-1", "workspace-1", "owner-1", [{ content: "private content", tokenCount: 2 }]);
     expect(query).toHaveBeenCalledTimes(2);
     const [readySql, readyArgs] = query.mock.calls[1] as [string, unknown[]];

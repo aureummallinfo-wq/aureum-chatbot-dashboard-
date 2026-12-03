@@ -93,6 +93,9 @@ export async function insertDocument(
   return rows[0].id;
 }
 
+const MAX_BATCH_CHUNKS = 96;
+const MAX_BATCH_BYTES = 192 * 1024;
+
 export async function insertChunks(
   documentId: string,
   workspaceId: string,
@@ -100,20 +103,60 @@ export async function insertChunks(
   chunks: Array<{ content: string; tokenCount: number }>,
 ): Promise<void> {
   const db = getSqlExecutor();
-  for (let i = 0; i < chunks.length; i++) {
-    await db.query(
+  type Row = { chunk_index: number; content: string; token_count: number };
+  let batch: Row[] = [];
+  let batchBytes = 2; // JSON array brackets
+
+  const flush = async () => {
+    if (batch.length === 0) return;
+    const payload = JSON.stringify(batch);
+    if (Buffer.byteLength(payload, "utf8") > MAX_BATCH_BYTES) throw new Error("Knowledge batch exceeds the payload limit.");
+    const rows = (await db.query(
       [
-        "INSERT INTO chatbot_knowledge_chunks (document_id, workspace_id, chunk_index, content, token_count)",
-        "SELECT $1, $2, $3, $4, $5 WHERE EXISTS (",
-        " SELECT 1 FROM chatbot_knowledge_documents d",
-        " JOIN chatbot_workspace_members actor ON actor.workspace_id = d.workspace_id",
-        " WHERE d.id = $1 AND d.workspace_id = $2 AND d.status = 'processing'",
-        " AND d.review_status = 'draft' AND actor.user_id = $6",
+        "WITH source AS (",
+        "SELECT d.id, d.workspace_id FROM chatbot_knowledge_documents d",
+        "WHERE d.id = $1 AND d.workspace_id = $2 AND d.status = 'processing'",
+        "AND d.review_status = 'draft'",
+        "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor",
+        " WHERE actor.workspace_id = d.workspace_id AND actor.user_id = $3",
         " AND actor.role IN ('owner', 'admin'))",
+        "FOR SHARE OF d",
+        "), inserted AS (",
+        "INSERT INTO chatbot_knowledge_chunks",
+        "(document_id, workspace_id, chunk_index, content, token_count)",
+        "SELECT source.id, source.workspace_id, item.chunk_index, item.content, item.token_count",
+        "FROM source CROSS JOIN jsonb_to_recordset($4::jsonb)",
+        " AS item(chunk_index integer, content text, token_count integer)",
+        "RETURNING id",
+        ") SELECT count(*)::int AS inserted_count FROM inserted",
       ].join("\n"),
-      [documentId, workspaceId, i, chunks[i].content, chunks[i].tokenCount, actorId],
-    );
+      [documentId, workspaceId, actorId, payload],
+    )) as Array<{ inserted_count: number | string }>;
+    if (Number(rows[0]?.inserted_count) !== batch.length) {
+      throw new Error("Knowledge chunks could not be stored for this workspace.");
+    }
+    batch = [];
+    batchBytes = 2;
+  };
+
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    if (!chunk.content.trim() || chunk.content.length > 1500
+      || !Number.isInteger(chunk.tokenCount) || chunk.tokenCount < 0) {
+      throw new Error("Knowledge chunk is invalid or exceeds the size limit.");
+    }
+    const row: Row = { chunk_index: i, content: chunk.content, token_count: chunk.tokenCount };
+    const rowBytes = Buffer.byteLength(JSON.stringify(row), "utf8");
+    if (rowBytes + 2 > MAX_BATCH_BYTES) throw new Error("Knowledge chunk exceeds the payload limit.");
+    if (batch.length >= MAX_BATCH_CHUNKS
+      || batchBytes + rowBytes + (batch.length === 0 ? 0 : 1) > MAX_BATCH_BYTES) {
+      await flush();
+    }
+    batchBytes += rowBytes + (batch.length === 0 ? 0 : 1);
+    batch.push(row);
   }
+  await flush();
+
   const ready = await db.query(
     [
       "WITH changed AS (",
