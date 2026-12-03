@@ -54,19 +54,19 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 
 - File: `0009-workspace-team-invitations.sql`
 - SHA-256: `37C41F2508DA924C476941DBD6B7141B825952264657CED506E378B93DE75A6E`
-- Scope: one-time hashed workspace invitation links, expiration, acceptance and revocation lifecycle, and schema version 9. Reapply `runtime-role-template.sql` to grant invitation DML and membership deletion to the runtime role.
+- Scope: one-time hashed workspace invitation links, expiration, acceptance and revocation lifecycle, and schema version 9. The final runtime-role template grants invitation DML and membership deletion after 0011.
 
 ## Migration 0010
 
 - File: `0010-workspace-activity.sql`
 - SHA-256: `71A4C1B75934E6CFE11CA0341976B06185E6EE938185C723B4AC4AC60D181A1D`
-- Scope: workspace-scoped append-only activity with database-owned timestamps and IDs, constrained non-sensitive details, timeline/filter indexes, and schema version 10. Apply after 0009; reapply `runtime-role-template.sql` for SELECT/INSERT only. Activity begins with instrumented changes after migration, with no historical backfill.
+- Scope: workspace-scoped append-only activity with database-owned timestamps and IDs, constrained non-sensitive details, timeline/filter indexes, and schema version 10. Apply after 0009; the final runtime-role template grants SELECT/INSERT only after 0011. Activity begins with instrumented changes after migration, with no historical backfill.
 
 ## Migration 0011
 
 - File: `0011-workspace-api-tokens.sql`
-- SHA-256: `63BD153EF2CD899C07257A17D86C28D10A69077D2650EB858A40C4198DABF98B`
-- Scope: workspace-scoped SHA-256 token digests, one-time secret issue, explicit revocation, linked safe-cutover rotation, expiry, read-only analytics scope, and constrained append-only Activity events. Apply only after 0009 and 0010. Reapply `runtime-role-template.sql` for SELECT/INSERT/UPDATE on tokens and no DELETE.
+- SHA-256: `FE717A5FB05424B2A7CB8720B6732EC8E5F126205561B62203810B0FD518502F`
+- Scope: workspace-scoped SHA-256 token digests, one-time secret issue, explicit revocation, linked safe-cutover rotation, creator membership epochs that prevent reactivation, expiry, read-only analytics scope, and constrained append-only Activity events. Apply only after 0009 and 0010. Reapply `runtime-role-template.sql` for SELECT/INSERT/UPDATE on tokens and no DELETE.
 
 ## Staging application
 
@@ -93,14 +93,14 @@ Before applying it:
 3. Recalculate SHA-256 and compare it with the value above.
 4. Apply in staging before production.
 
-After migration 0009, the migration owner must reapply the runtime-role grants before deploying Module 9:
+Apply 0009, 0010, and 0011 in order before reapplying this version of the runtime-role template, because it references all three new tables:
 
 ```powershell
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -v chatbot_runtime_role=chatbot_runtime -f docs/sql/runtime-role-template.sql
 ```
 
-Replace `chatbot_runtime` with the dedicated runtime role configured for this database. Verify both invitation-table DML and membership deletion grants with the runtime credential. Team invitations and removals are unavailable until this step completes.
+Replace `chatbot_runtime` with the dedicated runtime role configured for this database. Verify both invitation-table DML and membership deletion grants with the runtime credential. Team invitations, removals, Activity, and API tokens remain unavailable until their schemas and grants are ready.
 
-For Module 11, verify that migrations 0009, 0010, then 0011 were applied to the dedicated chatbot database before deploying token routes. Reapply the runtime-role template with the actual runtime role. As that role, verify SELECT/INSERT/UPDATE on `chatbot_workspace_tokens`, SELECT/INSERT only on `chatbot_workspace_activity`, and no DELETE on either. In staging, issue a token, confirm the response shows the secret once, call `GET /api/v1/analytics` using its bearer credential, rotate it and verify both credentials work until the old one is revoked, then confirm revoked and expired credentials return unauthorized. Verify new Activity rows contain `{}` details and never contain token secrets or hashes. Token routes return 503 until the schema and grants are ready.
+For Module 11, verify that migrations 0009, 0010, then 0011 were applied to the dedicated chatbot database before deploying token routes. Reapply the runtime-role template with the actual runtime role. As that role, verify SELECT/INSERT/UPDATE on `chatbot_workspace_tokens`, SELECT/INSERT only on `chatbot_workspace_activity`, and no DELETE on either. In staging, issue a token, confirm the response shows the secret once, call `GET /api/v1/analytics` using its bearer credential, rotate it and verify both credentials work until the old one is revoked, then confirm revoked and expired credentials return unauthorized. Downgrade or remove the creator, verify their active tokens are revoked with audit rows, and confirm promoting or re-inviting them cannot reactivate old credentials. Verify new Activity rows contain `{}` details and never contain token secrets or hashes. Token routes return 503 until the schema and grants are ready.
 
 After applying all migrations, configure the identity row, apply the runtime-role template, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, and Flow Builder tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass on staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.

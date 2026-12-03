@@ -19,6 +19,7 @@ const tokenRow = {
   last_used_at: null,
   revoked_at: null,
   rotated_from_id: null,
+  creator_has_access: true,
 };
 
 beforeEach(() => {
@@ -35,7 +36,7 @@ describe("workspace token lifecycle", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.secret).toMatch(/^aur_live_[A-Za-z0-9_-]{43}$/);
-    expect(result.value.token).toMatchObject({ id: tokenRow.id, prefix: tokenRow.token_prefix });
+    expect(result.value.token).toMatchObject({ id: tokenRow.id, prefix: tokenRow.token_prefix, creatorHasAccess: true });
     expect(result.value.token).not.toHaveProperty("tokenHash");
     const [sql, params] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("m.role IN ('owner', 'admin')");
@@ -52,10 +53,11 @@ describe("workspace token lifecycle", () => {
     query.mockResolvedValueOnce([{ authorized: true, existing: true, token: { ...tokenRow, rotated_from_id: "old-id" } }]);
     const result = await rotateWorkspaceApiToken("workspace-a", "owner-a", "old-id", "2027-01-03T00:00:00Z");
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value.token.rotatedFromId).toBe("old-id");
+    if (result.ok) expect(result.value.token).toMatchObject({ rotatedFromId: "old-id", creatorHasAccess: true });
     const [sql] = query.mock.calls[0] as [string];
     expect(sql).toContain("FOR UPDATE OF old");
     expect(sql).toContain("rotated_from_id");
+    expect(sql).toContain("access.creator_epoch");
     expect(sql).toContain("'api_key.rotated'");
     expect(sql).not.toContain("UPDATE chatbot_workspace_tokens old SET revoked_at");
   });
@@ -81,6 +83,13 @@ describe("workspace token lifecycle", () => {
     })).toEqual({ ok: false, reason: "forbidden" });
   });
 
+  it("marks old-epoch creators inactive even if they regain admin role", async () => {
+    query.mockResolvedValueOnce([{ role: "owner", tokens: [{ ...tokenRow, creator_has_access: false }] }]);
+    const list = await listWorkspaceApiTokens("workspace-a", "owner-a");
+    expect(list?.tokens[0]).toMatchObject({ creatorHasAccess: false });
+    expect(query.mock.calls[0][0]).toContain("creator_access.token_epoch = token.creator_epoch");
+  });
+
   it("rejects malformed or revoked credentials and updates usage only on a valid match", async () => {
     expect(await validateWorkspaceApiToken("bad", "analytics:read")).toBeNull();
     expect(query).not.toHaveBeenCalled();
@@ -88,6 +97,7 @@ describe("workspace token lifecycle", () => {
     const candidate = "aur_live_" + "A".repeat(43);
     expect(await validateWorkspaceApiToken(candidate, "analytics:read")).toBeNull();
     expect(query.mock.calls[0][0]).toContain("token.revoked_at IS NULL AND token.expires_at > clock_timestamp()");
+    expect(query.mock.calls[0][0]).toContain("creator_access.token_epoch = token.creator_epoch");
     query.mockResolvedValueOnce([{ token_id: tokenRow.id, workspace_id: "workspace-a" }]);
     expect(await validateWorkspaceApiToken(candidate, "analytics:read"))
       .toEqual({ tokenId: tokenRow.id, workspaceId: "workspace-a" });

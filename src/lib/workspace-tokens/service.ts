@@ -14,6 +14,7 @@ export type TokenSummary = {
   lastUsedAt: string | null;
   revokedAt: string | null;
   rotatedFromId: string | null;
+  creatorHasAccess: boolean;
 };
 export type TokenIssue = { token: TokenSummary; secret: string };
 export type TokenMutation<T> =
@@ -31,6 +32,7 @@ type TokenRow = {
   last_used_at: string | Date | null;
   revoked_at: string | Date | null;
   rotated_from_id: string | null;
+  creator_has_access: boolean;
 };
 type MutationRow = { authorized: boolean; existing?: boolean; token: TokenRow | null };
 type ListRow = { role: "owner" | "admin" | null; tokens: TokenRow[] };
@@ -52,6 +54,7 @@ function summary(row: TokenRow): TokenSummary {
     lastUsedAt: timestamp(row.last_used_at),
     revokedAt: timestamp(row.revoked_at),
     rotatedFromId: row.rotated_from_id,
+    creatorHasAccess: row.creator_has_access,
   };
 }
 function secret() {
@@ -78,6 +81,11 @@ export async function validateWorkspaceApiToken(
       "SET last_used_at = clock_timestamp()",
       "WHERE token.token_hash = $1 AND token.scope = $2",
       "AND token.revoked_at IS NULL AND token.expires_at > clock_timestamp()",
+      "AND EXISTS (SELECT 1 FROM chatbot_workspace_members creator_access",
+      "WHERE creator_access.workspace_id = token.workspace_id",
+      "AND creator_access.user_id = token.created_by",
+      "AND creator_access.role IN ('owner', 'admin')",
+      "AND creator_access.token_epoch = token.creator_epoch)",
       "RETURNING token.id AS token_id, token.workspace_id",
     ].join(" "),
     [digest(rawToken), scope],
@@ -95,6 +103,11 @@ export async function listWorkspaceApiTokens(workspaceId: string, userId: string
       "), items AS (",
       "SELECT token.id, token.name, token.token_prefix, token.scope,",
       "creator.name AS created_by_name, token.created_at, token.expires_at,",
+      "EXISTS (SELECT 1 FROM chatbot_workspace_members creator_access",
+      "WHERE creator_access.workspace_id = token.workspace_id",
+      "AND creator_access.user_id = token.created_by",
+      "AND creator_access.role IN ('owner', 'admin')",
+      "AND creator_access.token_epoch = token.creator_epoch) AS creator_has_access,",
       "token.last_used_at, token.revoked_at, token.rotated_from_id",
       "FROM chatbot_workspace_tokens token",
       "JOIN chatbot_users creator ON creator.id = token.created_by",
@@ -118,13 +131,13 @@ export async function createWorkspaceApiToken(
   const rows = await getSqlExecutor().query(
     [
       "WITH access AS MATERIALIZED (",
-      "SELECT creator.name AS actor_name FROM chatbot_workspace_members m",
+      "SELECT creator.name AS actor_name, m.token_epoch AS creator_epoch FROM chatbot_workspace_members m",
       "JOIN chatbot_users creator ON creator.id = m.user_id",
       "WHERE m.workspace_id = $1 AND m.user_id = $2 AND m.role IN ('owner', 'admin')",
       "), issued AS (",
       "INSERT INTO chatbot_workspace_tokens",
-      "(workspace_id, created_by, name, scope, expires_at, token_hash, token_prefix)",
-      "SELECT $1, $2, $3, $4, $5::timestamptz, $6, $7 FROM access",
+      "(workspace_id, created_by, creator_epoch, name, scope, expires_at, token_hash, token_prefix)",
+      "SELECT $1, $2, access.creator_epoch, $3, $4, $5::timestamptz, $6, $7 FROM access",
       "WHERE (SELECT count(*) FROM chatbot_workspace_tokens",
       "WHERE workspace_id = $1 AND revoked_at IS NULL AND expires_at > clock_timestamp()) < $8",
       "RETURNING id, workspace_id, name, token_prefix, scope, created_at, expires_at,",
@@ -135,7 +148,7 @@ export async function createWorkspaceApiToken(
       "SELECT issued.workspace_id, $2, 'api_key.created', 'workspace_token', issued.id, '{}'::jsonb",
       "FROM issued RETURNING id",
       ") SELECT EXISTS(SELECT 1 FROM access) AS authorized,",
-      "(SELECT to_jsonb(issued) || jsonb_build_object('created_by_name', access.actor_name)",
+      "(SELECT to_jsonb(issued) || jsonb_build_object('created_by_name', access.actor_name, 'creator_has_access', true)",
       "FROM issued CROSS JOIN access CROSS JOIN audited) AS token",
     ].join(" "),
     [workspaceId, userId, input.name, input.scope, input.expiresAt, digest(rawToken), rawToken.slice(0, 17), ACTIVE_LIMIT],
@@ -154,7 +167,7 @@ export async function rotateWorkspaceApiToken(
   const rows = await getSqlExecutor().query(
     [
       "WITH access AS MATERIALIZED (",
-      "SELECT creator.name AS actor_name FROM chatbot_workspace_members m",
+      "SELECT creator.name AS actor_name, m.token_epoch AS creator_epoch FROM chatbot_workspace_members m",
       "JOIN chatbot_users creator ON creator.id = m.user_id",
       "WHERE m.workspace_id = $1 AND m.user_id = $2 AND m.role IN ('owner', 'admin')",
       "), source AS MATERIALIZED (",
@@ -163,8 +176,9 @@ export async function rotateWorkspaceApiToken(
       "AND EXISTS (SELECT 1 FROM access) FOR UPDATE OF old",
       "), issued AS (",
       "INSERT INTO chatbot_workspace_tokens",
-      "(workspace_id, created_by, name, scope, expires_at, token_hash, token_prefix, rotated_from_id)",
-      "SELECT $1, $2, source.name, source.scope, $4::timestamptz, $5, $6, source.id FROM source",
+      "(workspace_id, created_by, creator_epoch, name, scope, expires_at, token_hash, token_prefix, rotated_from_id)",
+      "SELECT $1, $2, access.creator_epoch, source.name, source.scope, $4::timestamptz, $5, $6, source.id",
+      "FROM source CROSS JOIN access",
       "WHERE (SELECT count(*) FROM chatbot_workspace_tokens",
       "WHERE workspace_id = $1 AND revoked_at IS NULL AND expires_at > clock_timestamp()) < $7",
       "RETURNING id, workspace_id, name, token_prefix, scope, created_at, expires_at,",
@@ -176,7 +190,7 @@ export async function rotateWorkspaceApiToken(
       "FROM issued RETURNING id",
       ") SELECT EXISTS(SELECT 1 FROM access) AS authorized,",
       "EXISTS(SELECT 1 FROM chatbot_workspace_tokens WHERE workspace_id = $1 AND id = $3) AS existing,",
-      "(SELECT to_jsonb(issued) || jsonb_build_object('created_by_name', access.actor_name)",
+      "(SELECT to_jsonb(issued) || jsonb_build_object('created_by_name', access.actor_name, 'creator_has_access', true)",
       "FROM issued CROSS JOIN access CROSS JOIN audited) AS token",
     ].join(" "),
     [workspaceId, userId, sourceId, expiresAt, digest(rawToken), rawToken.slice(0, 17), ACTIVE_LIMIT],
@@ -199,7 +213,7 @@ export async function revokeWorkspaceApiToken(
       "WHERE token.workspace_id = $1 AND token.id = $3 AND token.revoked_at IS NULL",
       "AND EXISTS (SELECT 1 FROM access)",
       "RETURNING token.id, token.workspace_id, token.name, token.token_prefix, token.scope,",
-      "token.created_by, token.created_at, token.expires_at, token.last_used_at,",
+      "token.created_by, token.creator_epoch, token.created_at, token.expires_at, token.last_used_at,",
       "token.revoked_at, token.rotated_from_id",
       "), audited AS (",
       "INSERT INTO chatbot_workspace_activity",
@@ -208,7 +222,12 @@ export async function revokeWorkspaceApiToken(
       "FROM revoked RETURNING id",
       ") SELECT EXISTS(SELECT 1 FROM access) AS authorized,",
       "EXISTS(SELECT 1 FROM chatbot_workspace_tokens WHERE workspace_id = $1 AND id = $3) AS existing,",
-      "(SELECT to_jsonb(revoked) || jsonb_build_object('created_by_name', creator.name)",
+      "(SELECT to_jsonb(revoked) || jsonb_build_object('created_by_name', creator.name,",
+      "'creator_has_access', EXISTS (SELECT 1 FROM chatbot_workspace_members creator_access",
+      "WHERE creator_access.workspace_id = revoked.workspace_id",
+      "AND creator_access.user_id = revoked.created_by",
+      "AND creator_access.role IN ('owner', 'admin')",
+      "AND creator_access.token_epoch = revoked.creator_epoch))",
       "FROM revoked JOIN chatbot_users creator ON creator.id = revoked.created_by CROSS JOIN audited) AS token",
     ].join(" "),
     [workspaceId, userId, tokenId],

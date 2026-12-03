@@ -76,4 +76,14 @@ describe("dashboard workspace token routes", () => {
     expect((await revoke(request, context)).status).toBe(200);
     expect(revokeWorkspaceApiToken).toHaveBeenCalledWith("workspace-a", "owner-a", id);
   });
+
+  it("fails closed before migration 0011 and never exposes a generated secret", async () => {
+    vi.mocked(createWorkspaceApiToken).mockRejectedValueOnce(new Error("relation chatbot_workspace_tokens does not exist"));
+    const response = await create(jsonRequest("", { name: "Analytics integration", scope: "analytics:read", expiresAt: future() }));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body = JSON.stringify(await response.json());
+    expect(body).not.toContain("chatbot_workspace_tokens");
+    expect(body).not.toContain("secret");
+  });
 });

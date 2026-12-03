@@ -3,10 +3,16 @@ BEGIN;
 -- Module 11: workspace API tokens. Apply after 0009 and 0010.
 -- The database stores only SHA-256 digests; a raw secret is shown once in the
 -- dashboard response and never appears in audit details or SQL diagnostics.
+-- A new epoch on access loss prevents old tokens from reactivating after promotion
+-- or removal/re-invitation, even if issuance and role change race.
+ALTER TABLE chatbot_workspace_members
+  ADD COLUMN token_epoch UUID NOT NULL DEFAULT gen_random_uuid();
+
 CREATE TABLE chatbot_workspace_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id UUID NOT NULL REFERENCES chatbot_workspaces(id) ON DELETE RESTRICT,
   created_by UUID NOT NULL REFERENCES chatbot_users(id) ON DELETE RESTRICT,
+  creator_epoch UUID NOT NULL,
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 2 AND 80),
   token_prefix TEXT NOT NULL CHECK (token_prefix ~ '^aur_live_[A-Za-z0-9_-]{8}$'),
   token_hash TEXT NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
