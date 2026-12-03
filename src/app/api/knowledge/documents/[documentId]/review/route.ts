@@ -60,7 +60,7 @@ export async function POST(request: Request, { params }: Context) {
     actorUserId: session.userId,
     action: input.action,
     note: input.note,
-    expiresAt: input.action === "publish" ? input.expiresAt : undefined,
+    expiresAt: input.action === "publish" ? new Date(input.expiresAt).toISOString() : undefined,
   });
 
   if (result.ok) return respond({ document: result.document });

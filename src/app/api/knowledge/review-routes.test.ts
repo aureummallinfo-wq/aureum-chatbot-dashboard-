@@ -142,6 +142,17 @@ describe("knowledge publishing API", () => {
     });
   });
 
+  it("normalizes a valid offset expiry to UTC for the database transition", async () => {
+    const utcExpiry = new Date(Date.now() + 7 * 86400_000).toISOString();
+    const offsetExpiry = utcExpiry.replace("Z", "+00:00");
+    vi.mocked(transitionDocument).mockResolvedValue({
+      ok: true, document: { id: documentId, review_status: "published" },
+    } as never);
+    const response = await reviewActionRoute(actionRequest({ action: "publish", expiresAt: offsetExpiry }), context);
+    expect(response.status).toBe(200);
+    expect(transitionDocument).toHaveBeenCalledWith(expect.objectContaining({ expiresAt: utcExpiry }));
+  });
+
   it("submits a draft with a scoped actor and returns a conflict for a stale transition", async () => {
     vi.mocked(transitionDocument).mockResolvedValueOnce({
       ok: true, document: { id: documentId, review_status: "in_review" },
