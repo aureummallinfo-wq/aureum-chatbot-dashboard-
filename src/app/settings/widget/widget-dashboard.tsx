@@ -16,6 +16,38 @@ type EmbedKey = { publicKey: string; scriptUrl: string };
 type Delivery = "idle" | "checking" | "reachable" | "failed";
 type Device = "desktop" | "mobile";
 type PreviewStage = "lead" | "conversation";
+type PreviewLanguage = "en" | "ur" | "ur-Latn";
+const PREVIEW_LANGUAGES: Array<{ value: PreviewLanguage; label: string }> = [
+  { value: "en", label: "English" },
+  { value: "ur", label: "اردو" },
+  { value: "ur-Latn", label: "Roman Urdu" },
+];
+const PREVIEW_COPY = {
+  en: {
+    language: "Language", status: "AI concierge", title: "Welcome to Aureum",
+    intro: "Start a conversation with our AI concierge.", name: "Your name",
+    fullName: "Full name", phone: "Phone number", email: "Email", optional: "Optional",
+    consent: "I agree that Aureum may use my details to respond to my enquiry and contact me about this conversation.",
+    start: "Start chat", after: "After registration", welcome: "Welcome to Aureum. How can I help?",
+    composer: "Preview only",
+  },
+  ur: {
+    language: "زبان", status: "AI رہنما", title: "Aureum میں خوش آمدید",
+    intro: "ہمارے AI رہنما سے بات شروع کریں۔", name: "آپ کا نام",
+    fullName: "پورا نام", phone: "فون نمبر", email: "ای میل", optional: "اختیاری",
+    consent: "میں اتفاق کرتا/کرتی ہوں کہ Aureum میری معلومات کو میری درخواست کا جواب دینے اور اسی گفتگو کے بارے میں مجھ سے رابطہ کرنے کے لیے استعمال کر سکتا ہے۔",
+    start: "چیٹ شروع کریں", after: "رجسٹریشن کے بعد", welcome: "Aureum میں خوش آمدید۔ میں آپ کی کیا مدد کر سکتا/سکتی ہوں؟",
+    composer: "صرف پیش منظر",
+  },
+  "ur-Latn": {
+    language: "Zabaan", status: "AI rehnuma", title: "Aureum mein khush aamdeed",
+    intro: "Hamare AI rehnuma se guftagu shuru karen.", name: "Aap ka naam",
+    fullName: "Poora naam", phone: "Phone number", email: "Email", optional: "Ikhtiyari",
+    consent: "Main razamand hoon ke Aureum meri maloomat meri enquiry ka jawab dene aur isi guftagu ke bare mein mujh se rabta karne ke liye istemal kare.",
+    start: "Chat shuru karen", after: "Registration ke baad", welcome: "Aureum mein khush aamdeed. Main aap ki kya madad kar sakta/sakti hoon?",
+    composer: "Sirf preview",
+  },
+} satisfies Record<PreviewLanguage, Record<string, string>>;
 
 const COLORS = ["#1A1A2E", "#253858", "#42526E", "#886D32", "#C8A951", "#0F766E"];
 const FALLBACK_COLOR = "#1A1A2E";
@@ -79,6 +111,7 @@ export function WidgetDashboard() {
   const [feedback, setFeedback] = useState("");
   const [device, setDevice] = useState<Device>("desktop");
   const [previewStage, setPreviewStage] = useState<PreviewStage>("lead");
+  const [previewLanguage, setPreviewLanguage] = useState<PreviewLanguage>("en");
   const [delivery, setDelivery] = useState<Delivery>("idle");
   const [deliveryMessage, setDeliveryMessage] = useState("");
 
@@ -156,6 +189,8 @@ export function WidgetDashboard() {
     && isHex(draft.primaryColor));
   const previewColor = draft && isHex(draft.primaryColor) ? draft.primaryColor : saved?.primaryColor ?? FALLBACK_COLOR;
   const foreground = previewTextColor(previewColor);
+  const previewCopy = PREVIEW_COPY[previewLanguage];
+  const previewWelcome = previewLanguage === "en" && draft?.welcomeMessage ? draft.welcomeMessage : previewCopy.welcome;
   const snippet = embed ? '<script src="' + embed.scriptUrl + '"></script>' : "";
 
   function reloadSettings() {
@@ -308,6 +343,9 @@ export function WidgetDashboard() {
               <div className={styles.deviceSwitch} role="group" aria-label="Preview stage">
                 {(["lead", "conversation"] as const).map((option) => <button key={option} type="button" className={previewStage === option ? styles.deviceActive : undefined} aria-pressed={previewStage === option} onClick={() => setPreviewStage(option)}>{option === "lead" ? "Lead form" : "Conversation"}</button>)}
               </div>
+              <div className={styles.deviceSwitch} role="group" aria-label="Preview language">
+                {PREVIEW_LANGUAGES.map((option) => <button key={option.value} type="button" lang={option.value} className={previewLanguage === option.value ? styles.deviceActive : undefined} aria-pressed={previewLanguage === option.value} onClick={() => setPreviewLanguage(option.value)}>{option.label}</button>)}
+              </div>
             </div>
             <span>Visual preview · No details submitted</span>
           </div>
@@ -315,32 +353,33 @@ export function WidgetDashboard() {
             <div className={device === "mobile" ? styles.mobileFrame : styles.desktopFrame}>
               <div className={styles.mockHeader}><span className={styles.mockMark}><Image src="/brand/aureum-mark-512.webp" alt="" width={32} height={32} /></span><span>Aureum Mall & Residences</span><span className={styles.mockMenu} /></div>
               <div className={styles.mockBody}><span /><span /><span /></div>
-              <div className={styles.chatPreview}>
+              <div className={styles.chatPreview} lang={previewLanguage} dir={previewLanguage === "ur" ? "rtl" : "ltr"}>
                 <div className={styles.chatHeader} style={{ backgroundColor: previewColor, color: foreground }}>
                   <span className={styles.chatAvatar}><Image src="/brand/aureum-mark-512.webp" alt="" width={32} height={32} /></span>
-                  <div><strong>{draft?.botName || "Aureum Assistant"}</strong><small>Website assistant</small></div>
+                  <div><strong>{draft?.botName || "Aureum Assistant"}</strong><small>{previewCopy.status}</small></div>
                   <span className={styles.previewClose} aria-hidden="true">×</span>
                 </div>
+                <div className={styles.chatLanguage}><span>{previewCopy.language}</span><strong>{PREVIEW_LANGUAGES.find((option) => option.value === previewLanguage)?.label}</strong></div>
                 <div className={styles.chatBody}>
                   {previewStage === "lead" ? (
                     <div className={styles.leadPreview}>
                       <span className={styles.leadEyebrow}>AUREUM MALL & RESIDENCES</span>
-                      <strong>Welcome to Aureum</strong>
-                      <p>{draft?.welcomeMessage || "Start a conversation with our AI concierge."}</p>
-                      <span className={styles.leadField}>Your name <small>Full name</small></span>
-                      <span className={styles.leadField}>Phone number <small>03xxxxxxxxx</small></span>
-                      <span className={styles.leadField}>Email <em>Optional</em><small>you@example.com</small></span>
-                      <span className={styles.leadConsent}><span aria-hidden="true" />I agree that Aureum may use my details to respond to my enquiry and contact me about this conversation.</span>
-                      <span className={styles.leadButton} style={{ backgroundColor: previewColor, color: foreground }}>Start chat <span aria-hidden="true">→</span></span>
+                      <strong>{previewCopy.title}</strong>
+                      <p>{previewLanguage === "en" && draft?.welcomeMessage ? draft.welcomeMessage : previewCopy.intro}</p>
+                      <span className={styles.leadField}>{previewCopy.name} <small>{previewCopy.fullName}</small></span>
+                      <span className={styles.leadField}>{previewCopy.phone} <small dir="ltr">03xxxxxxxxx</small></span>
+                      <span className={styles.leadField}>{previewCopy.email} <em>{previewCopy.optional}</em><small dir="ltr">you@example.com</small></span>
+                      <span className={styles.leadConsent}><span aria-hidden="true" />{previewCopy.consent}</span>
+                      <span className={styles.leadButton} style={{ backgroundColor: previewColor, color: foreground }}>{previewCopy.start} <span aria-hidden="true">→</span></span>
                     </div>
                   ) : (
                     <>
-                      <span className={styles.previewCaption}>After registration</span>
-                      <p>{draft?.welcomeMessage || "Your welcome message appears here."}</p>
+                      <span className={styles.previewCaption}>{previewCopy.after}</span>
+                      <p>{previewWelcome}</p>
                     </>
                   )}
                 </div>
-                {previewStage === "conversation" && <div className={styles.chatComposer}><span>Preview only</span><span aria-hidden="true">➤</span></div>}
+                {previewStage === "conversation" && <div className={styles.chatComposer}><span>{previewCopy.composer}</span><span aria-hidden="true">➤</span></div>}
               </div>
             </div>
           </div>

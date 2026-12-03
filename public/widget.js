@@ -21,11 +21,118 @@
   var resumeChecked = false;
   var isResuming = false;
   var STORAGE_KEY = "aureum-widget-session:" + BASE_URL + ":" + PUBLIC_KEY;
+  var LANGUAGE_KEY = "aureum-widget-language:" + BASE_URL + ":" + PUBLIC_KEY;
+  var locale = readSavedLocale();
+  var welcomeNode = null;
   var isOpen = false;
   var isLoading = false;
   var isTurnLimited = false;
   var cooldownUntil = 0;
   var isRegistering = false;
+
+  var COPY = {
+    en: {
+      bubble: "Open Aureum chat", panel: "Aureum chat", close: "Close Aureum chat",
+      language: "Language", chooseLanguage: "Choose chat language",
+      connecting: "Connecting...", status: "AI concierge", unavailable: "Currently unavailable",
+      configFailed: "Chat could not load. Please try again.", retry: "Retry",
+      title: "Welcome to Aureum", intro: "Start a conversation with our AI concierge.",
+      name: "Your name", fullName: "Full name", phone: "Phone number", email: "Email",
+      optional: "Optional", consent: "I agree that Aureum may use my details to respond to my enquiry and contact me about this conversation.",
+      start: "Start chat", note: "AI concierge · Your details stay with your enquiry",
+      placeholder: "Ask about Aureum...", composerLabel: "Message Aureum concierge", send: "Send message", welcome: "Welcome to Aureum. How can I help?",
+      nameError: "Enter your name (2 to 80 characters).", phoneError: "Enter a Pakistani mobile number such as 03xxxxxxxxx or +923xxxxxxxxx.",
+      emailError: "Enter a valid email address or leave it blank.", consentError: "Please agree to be contacted about your enquiry.",
+      secureError: "Secure chat is unavailable. Reload this page over HTTPS.",
+      starting: "Starting chat…", registrationUnavailable: "Registration unavailable",
+      registrationFailed: "Could not start chat. Please try again.",
+      registrationConflict: "This registration cannot be resumed. Start a new chat.",
+      registrationLimited: "Please try again later.",
+      incomplete: "Chat registration returned an incomplete response. Please try again.",
+      restoring: "Restoring chat…", restoreFailed: "Could not restore your chat. Please retry.",
+      previousEnded: "Your previous chat has ended. Start a new conversation.",
+      sessionEnded: "This chat session ended. Start a new conversation.",
+      responding: "Responding...", interrupted: "The reply was interrupted or could not be saved. Please try again.",
+      chatUnavailable: "Chat is temporarily unavailable. Please try again.",
+      temporaryUnavailable: "Temporarily unavailable", limitStatus: "Message limit reached",
+      limitMessage: "This conversation has reached its message limit. Start another chat to continue.",
+      anotherChat: "Start another chat", startNew: "Start a new conversation to continue.",
+      waitStatus: "Please wait a moment", waitSeconds: "Please wait {seconds} seconds before sending another message.",
+      askStatus: "Ask about Aureum"
+    },
+    ur: {
+      bubble: "Aureum چیٹ کھولیں", panel: "Aureum چیٹ", close: "Aureum چیٹ بند کریں",
+      language: "زبان", chooseLanguage: "چیٹ کی زبان منتخب کریں",
+      connecting: "رابطہ ہو رہا ہے…", status: "AI رہنما", unavailable: "فی الحال دستیاب نہیں",
+      configFailed: "چیٹ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔", retry: "دوبارہ کوشش",
+      title: "Aureum میں خوش آمدید", intro: "ہمارے AI رہنما سے بات شروع کریں۔",
+      name: "آپ کا نام", fullName: "پورا نام", phone: "فون نمبر", email: "ای میل",
+      optional: "اختیاری", consent: "میں اتفاق کرتا/کرتی ہوں کہ Aureum میری معلومات کو میری درخواست کا جواب دینے اور اسی گفتگو کے بارے میں مجھ سے رابطہ کرنے کے لیے استعمال کر سکتا ہے۔",
+      start: "چیٹ شروع کریں", note: "AI رہنما · آپ کی معلومات اسی درخواست کے ساتھ رہتی ہیں",
+      placeholder: "Aureum کے بارے میں پوچھیں…", composerLabel: "Aureum رہنما کو پیغام", send: "پیغام بھیجیں", welcome: "Aureum میں خوش آمدید۔ میں آپ کی کیا مدد کر سکتا/سکتی ہوں؟",
+      nameError: "اپنا نام درج کریں (2 سے 80 حروف)۔", phoneError: "پاکستانی موبائل نمبر درج کریں، مثلاً 03xxxxxxxxx یا +923xxxxxxxxx۔",
+      emailError: "درست ای میل درج کریں یا اسے خالی چھوڑ دیں۔", consentError: "براہ کرم اپنی درخواست کے بارے میں رابطے کی اجازت دیں۔",
+      secureError: "محفوظ چیٹ دستیاب نہیں۔ صفحہ HTTPS پر دوبارہ کھولیں۔",
+      starting: "چیٹ شروع ہو رہی ہے…", registrationUnavailable: "رجسٹریشن دستیاب نہیں",
+      registrationFailed: "چیٹ شروع نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+      registrationConflict: "یہ رجسٹریشن بحال نہیں ہو سکتی۔ نئی چیٹ شروع کریں۔",
+      registrationLimited: "براہ کرم بعد میں دوبارہ کوشش کریں۔",
+      incomplete: "چیٹ رجسٹریشن کا جواب نامکمل ہے۔ دوبارہ کوشش کریں۔",
+      restoring: "چیٹ بحال ہو رہی ہے…", restoreFailed: "چیٹ بحال نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+      previousEnded: "آپ کی پچھلی چیٹ ختم ہو گئی ہے۔ نئی گفتگو شروع کریں۔",
+      sessionEnded: "یہ چیٹ ختم ہو گئی ہے۔ نئی گفتگو شروع کریں۔",
+      responding: "جواب تیار ہو رہا ہے…", interrupted: "جواب مکمل یا محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+      chatUnavailable: "چیٹ عارضی طور پر دستیاب نہیں۔ دوبارہ کوشش کریں۔",
+      temporaryUnavailable: "عارضی طور پر دستیاب نہیں", limitStatus: "پیغامات کی حد پوری ہو گئی",
+      limitMessage: "اس گفتگو میں پیغامات کی حد پوری ہو گئی ہے۔ جاری رکھنے کے لیے نئی چیٹ شروع کریں۔",
+      anotherChat: "نئی چیٹ شروع کریں", startNew: "جاری رکھنے کے لیے نئی گفتگو شروع کریں۔",
+      waitStatus: "براہ کرم کچھ دیر انتظار کریں", waitSeconds: "اگلا پیغام بھیجنے سے پہلے {seconds} سیکنڈ انتظار کریں۔",
+      askStatus: "Aureum کے بارے میں پوچھیں"
+    },
+    "ur-Latn": {
+      bubble: "Aureum chat kholen", panel: "Aureum chat", close: "Aureum chat band karen",
+      language: "Zabaan", chooseLanguage: "Chat ki zabaan chunein",
+      connecting: "Rabita ho raha hai…", status: "AI rehnuma", unavailable: "Filhal dastiyab nahin",
+      configFailed: "Chat load nahin ho saki. Dobara koshish karen.", retry: "Dobara koshish",
+      title: "Aureum mein khush aamdeed", intro: "Hamare AI rehnuma se guftagu shuru karen.",
+      name: "Aap ka naam", fullName: "Poora naam", phone: "Phone number", email: "Email",
+      optional: "Ikhtiyari", consent: "Main razamand hoon ke Aureum meri maloomat meri enquiry ka jawab dene aur isi guftagu ke bare mein mujh se rabta karne ke liye istemal kare.",
+      start: "Chat shuru karen", note: "AI rehnuma · Aap ki maloomat isi enquiry ke saath rehti hain",
+      placeholder: "Aureum ke bare mein poochein…", composerLabel: "Aureum rehnuma ko paigham", send: "Paigham bhejein", welcome: "Aureum mein khush aamdeed. Main aap ki kya madad kar sakta/sakti hoon?",
+      nameError: "Apna naam likhein (2 se 80 huroof).", phoneError: "Pakistani mobile number likhein, jaise 03xxxxxxxxx ya +923xxxxxxxxx.",
+      emailError: "Durust email likhein ya khali chhor dein.", consentError: "Apni enquiry ke bare mein rabte ki ijazat dein.",
+      secureError: "Mehfooz chat dastiyab nahin. Safha HTTPS par dobara kholen.",
+      starting: "Chat shuru ho rahi hai…", registrationUnavailable: "Registration dastiyab nahin",
+      registrationFailed: "Chat shuru nahin ho saki. Dobara koshish karen.",
+      registrationConflict: "Yeh registration bahal nahin ho sakti. Nayi chat shuru karen.",
+      registrationLimited: "Baad mein dobara koshish karen.",
+      incomplete: "Chat registration ka jawab mukammal nahin. Dobara koshish karen.",
+      restoring: "Chat bahal ho rahi hai…", restoreFailed: "Chat bahal nahin ho saki. Dobara koshish karen.",
+      previousEnded: "Pichhli chat khatam ho gayi hai. Nayi guftagu shuru karen.",
+      sessionEnded: "Yeh chat khatam ho gayi hai. Nayi guftagu shuru karen.",
+      responding: "Jawab tayyar ho raha hai…", interrupted: "Jawab mukammal ya mehfooz nahin ho saka. Dobara koshish karen.",
+      chatUnavailable: "Chat filhal dastiyab nahin. Dobara koshish karen.",
+      temporaryUnavailable: "Filhal dastiyab nahin", limitStatus: "Paighamon ki had poori ho gayi",
+      limitMessage: "Is guftagu mein paighamon ki had poori ho gayi hai. Jari rakhne ke liye nayi chat shuru karen.",
+      anotherChat: "Nayi chat shuru karen", startNew: "Jari rakhne ke liye nayi guftagu shuru karen.",
+      waitStatus: "Kuch dair intezar karen", waitSeconds: "Agla paigham bhejne se pehle {seconds} second intezar karen.",
+      askStatus: "Aureum ke bare mein poochein"
+    }
+  };
+
+  function t(key) { return COPY[locale][key] || COPY.en[key]; }
+
+  function readSavedLocale() {
+    try {
+      var saved = window.sessionStorage.getItem(LANGUAGE_KEY);
+      if (saved === "en" || saved === "ur" || saved === "ur-Latn") return saved;
+    } catch {}
+    return "en";
+  }
+
+  function saveLocale() {
+    try { window.sessionStorage.setItem(LANGUAGE_KEY, locale); } catch {}
+  }
 
   // Create container + shadow DOM
   var container = document.createElement("div");
@@ -55,18 +162,19 @@
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
         "</button>" +
       "</div>" +
+      '<div class="aw-language-row"><label class="aw-language-label" for="aw-language">Language</label><select id="aw-language" class="aw-language-select"><option value="en">English</option><option value="ur">اردو</option><option value="ur-Latn">Roman Urdu</option></select></div>' +
       '<div class="aw-intake">' +
         '<span class="aw-intro-label">AUREUM MALL & RESIDENCES</span>' +
         '<h2 class="aw-intro-title">Welcome to Aureum</h2>' +
         '<p class="aw-intro-message">Start a conversation with our AI concierge.</p>' +
         '<div class="aw-config-error aw-hidden" role="alert"><span>Chat could not load. Please try again.</span><button type="button" class="aw-retry">Retry</button></div>' +
         '<form class="aw-lead-form" novalidate>' +
-          '<label class="aw-field" for="aw-lead-name">Your name <span aria-hidden="true">*</span><input id="aw-lead-name" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Full name" /></label>' +
-          '<label class="aw-field" for="aw-lead-phone">Phone number <span aria-hidden="true">*</span><input id="aw-lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" required placeholder="03xxxxxxxxx" /></label>' +
-          '<label class="aw-field" for="aw-lead-email">Email <span class="aw-optional">Optional</span><input id="aw-lead-email" name="email" type="email" autocomplete="email" maxlength="160" placeholder="you@example.com" /></label>' +
-          '<label class="aw-consent"><input class="aw-consent-input" type="checkbox" required /><span>I agree that Aureum may use my details to respond to my enquiry and contact me about this conversation.</span></label>' +
+          '<label class="aw-field" for="aw-lead-name"><span><span class="aw-name-label">Your name</span> <span aria-hidden="true">*</span></span><input id="aw-lead-name" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Full name" /></label>' +
+          '<label class="aw-field" for="aw-lead-phone"><span><span class="aw-phone-label">Phone number</span> <span aria-hidden="true">*</span></span><input id="aw-lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" required placeholder="03xxxxxxxxx" /></label>' +
+          '<label class="aw-field" for="aw-lead-email"><span><span class="aw-email-label">Email</span> <span class="aw-optional">Optional</span></span><input id="aw-lead-email" name="email" type="email" autocomplete="email" maxlength="160" placeholder="you@example.com" /></label>' +
+          '<label class="aw-consent"><input class="aw-consent-input" type="checkbox" required /><span class="aw-consent-copy">I agree that Aureum may use my details to respond to my enquiry and contact me about this conversation.</span></label>' +
           '<p id="aw-form-error" class="aw-form-error aw-hidden" role="alert"></p>' +
-          '<button class="aw-start" type="submit" disabled>Start chat <span aria-hidden="true">→</span></button>' +
+          '<button class="aw-start" type="submit" disabled><span class="aw-start-label">Start chat</span><span aria-hidden="true">→</span></button>' +
           '<small class="aw-ai-note">AI concierge · Your details stay with your enquiry</small>' +
         '</form>' +
       '</div>' +
@@ -89,6 +197,7 @@
   var formErrorEl = wrapper.querySelector(".aw-form-error");
   var configErrorEl = wrapper.querySelector(".aw-config-error");
   var retryBtn = wrapper.querySelector(".aw-retry");
+  var languageSelect = wrapper.querySelector(".aw-language-select");
   var startBtn = wrapper.querySelector(".aw-start");
   var nameEl = wrapper.querySelector("#aw-lead-name");
   var phoneEl = wrapper.querySelector("#aw-lead-phone");
@@ -104,10 +213,59 @@
   avatarImageEl.src = BASE_URL + "/brand/aureum-mark-512.webp";
   inputEl.disabled = true;
 
+  function applyLocale() {
+    panel.setAttribute("lang", locale === "ur-Latn" ? "ur-Latn" : locale);
+    panel.setAttribute("dir", locale === "ur" ? "rtl" : "ltr");
+    languageSelect.value = locale;
+    languageSelect.setAttribute("aria-label", t("chooseLanguage"));
+    wrapper.querySelector(".aw-language-label").textContent = t("language");
+    bubble.setAttribute("aria-label", t("bubble"));
+    panel.setAttribute("aria-label", t("panel"));
+    closeBtn.setAttribute("aria-label", t("close"));
+    retryBtn.textContent = t("retry");
+    configErrorEl.querySelector("span").textContent = t("configFailed");
+    wrapper.querySelector(".aw-intro-title").textContent = t("title");
+    wrapper.querySelector(".aw-intro-message").textContent = locale === "en" && config?.welcomeMessage ? config.welcomeMessage : t("intro");
+    wrapper.querySelector(".aw-name-label").textContent = t("name");
+    nameEl.placeholder = t("fullName");
+    wrapper.querySelector(".aw-phone-label").textContent = t("phone");
+    wrapper.querySelector(".aw-email-label").textContent = t("email");
+    wrapper.querySelector(".aw-optional").textContent = t("optional");
+    wrapper.querySelector(".aw-consent-copy").textContent = t("consent");
+    wrapper.querySelector(".aw-start-label").textContent = t("start");
+    wrapper.querySelector(".aw-ai-note").textContent = t("note");
+    inputEl.placeholder = t("placeholder");
+    inputEl.setAttribute("aria-label", t("composerLabel"));
+    sendBtn.setAttribute("aria-label", t("send"));
+    if (welcomeNode && messagesEl.children.length === 1) {
+      welcomeNode.textContent = locale === "en" && config?.welcomeMessage ? config.welcomeMessage : t("welcome");
+    }
+    if (!isLoading && !isRegistering && !isResuming && !isTurnLimited && !configErrorEl.classList.contains("aw-hidden")) {
+      statusEl.textContent = t("unavailable");
+    } else if (!isLoading && !isRegistering && !isResuming && !isTurnLimited && Date.now() >= cooldownUntil) {
+      statusEl.textContent = config ? t("status") : t("connecting");
+    }
+  }
+
   // Events
   bubble.addEventListener("click", togglePanel);
   closeBtn.addEventListener("click", togglePanel);
   retryBtn.addEventListener("click", fetchConfig);
+  languageSelect.addEventListener("change", function () {
+    if (isLoading || isRegistering || isResuming || isTurnLimited || Date.now() < cooldownUntil) {
+      languageSelect.value = locale;
+      return;
+    }
+    var next = languageSelect.value;
+    if (next !== "en" && next !== "ur" && next !== "ur-Latn") {
+      languageSelect.value = locale;
+      return;
+    }
+    locale = next;
+    saveLocale();
+    clearFormError();
+    applyLocale();
+  });
   formEl.addEventListener("submit", registerLead);
   [nameEl, phoneEl, emailEl, consentEl].forEach(function (field) {
     field.addEventListener("input", function () { registrationNonce = null; clearFormError(); });
@@ -130,6 +288,7 @@
   });
 
   // Fetch config
+  applyLocale();
   fetchConfig();
 
   function fetchConfig() {
@@ -139,10 +298,8 @@
         if (data.error) throw new Error("Configuration unavailable");
         config = data;
         botNameEl.textContent = data.botName || "Aureum concierge";
-        statusEl.textContent = "AI concierge";
-        wrapper.querySelector(".aw-intro-title").textContent = "Welcome to Aureum";
-        wrapper.querySelector(".aw-intro-message").textContent = data.welcomeMessage || "Start a conversation with our AI concierge.";
         configErrorEl.classList.add("aw-hidden");
+        applyLocale();
         startBtn.disabled = isRegistering || isResuming;
         if (sessionToken) inputEl.disabled = false;
         if (!resumeChecked && !sessionToken && !isResuming) {
@@ -157,8 +314,9 @@
         }
       })
       .catch(function () {
-        statusEl.textContent = "Currently unavailable";
+        statusEl.textContent = t("unavailable");
         configErrorEl.classList.remove("aw-hidden");
+        configErrorEl.querySelector("span").textContent = t("configFailed");
         startBtn.disabled = true;
         inputEl.disabled = true;
         sendBtn.disabled = true;
@@ -232,7 +390,8 @@
     isResuming = true;
     formEl.classList.add("aw-hidden");
     startBtn.disabled = true;
-    statusEl.textContent = "Restoring chat…";
+    statusEl.textContent = t("restoring");
+    languageSelect.disabled = true;
     fetch(BASE_URL + "/api/widget/session?workspaceKey=" + encodeURIComponent(PUBLIC_KEY)
       + "&conversationId=" + encodeURIComponent(saved.conversationId), {
       headers: { "Authorization": "Bearer " + saved.sessionToken }
@@ -240,7 +399,7 @@
       .then(function (response) {
         if (response.status === 401 || response.status === 404 || response.status === 410) {
           resumeChecked = true;
-          showRegistration("Your previous chat has ended. Start a new conversation.");
+          showRegistration(t("previousEnded"));
           return null;
         }
         if (!response.ok) throw new Error("Restore unavailable");
@@ -265,12 +424,12 @@
       .catch(function () {
         // A temporary outage must not turn an existing lead into another registration.
         resumeChecked = false;
-        statusEl.textContent = "Temporarily unavailable";
-        configErrorEl.querySelector("span").textContent = "Could not restore your chat. Please retry.";
+        statusEl.textContent = t("temporaryUnavailable");
+        configErrorEl.querySelector("span").textContent = t("restoreFailed");
         configErrorEl.classList.remove("aw-hidden");
         startBtn.disabled = true;
       })
-      .finally(function () { isResuming = false; });
+      .finally(function () { isResuming = false; languageSelect.disabled = false; });
   }
 
   function showRegistration(message) {
@@ -281,6 +440,9 @@
     isLoading = false;
     isTurnLimited = false;
     cooldownUntil = 0;
+    languageSelect.disabled = false;
+    welcomeNode = null;
+    consentEl.checked = false;
     formEl.classList.remove("aw-hidden");
     startBtn.disabled = !config;
     messagesEl.textContent = "";
@@ -289,7 +451,7 @@
     composerEl.classList.add("aw-hidden");
     inputEl.disabled = true;
     sendBtn.disabled = true;
-    statusEl.textContent = "AI concierge";
+    statusEl.textContent = t("status");
     if (message) formError(message);
     if (isOpen) nameEl.focus();
   }
@@ -300,9 +462,9 @@
     composerEl.classList.remove("aw-hidden");
     inputEl.disabled = false;
     sendBtn.disabled = !inputEl.value.trim();
-    statusEl.textContent = "AI concierge";
+    statusEl.textContent = t("status");
     if (!messagesEl.children.length) {
-      addMessage("assistant", config.welcomeMessage || "Welcome to Aureum. How can I help?");
+      welcomeNode = addMessage("assistant", locale === "en" && config.welcomeMessage ? config.welcomeMessage : t("welcome"));
     }
     if (isOpen) inputEl.focus();
   }
@@ -314,24 +476,24 @@
     var name = nameEl.value.trim();
     var phone = phoneEl.value.trim().replace(/[\s().-]/g, "");
     var email = emailEl.value.trim();
-    if (name.length < 2 || name.length > 80) return formError("Enter your name (2 to 80 characters).", nameEl);
+    if (name.length < 2 || name.length > 80) return formError(t("nameError"), nameEl);
     if (!/^(?:03\d{9}|\+923\d{9})$/.test(phone)) {
-      return formError("Enter a Pakistani mobile number such as 03xxxxxxxxx or +923xxxxxxxxx.", phoneEl);
+      return formError(t("phoneError"), phoneEl);
     }
-    if (email && !emailEl.validity.valid) return formError("Enter a valid email address or leave it blank.", emailEl);
-    if (!consentEl.checked) return formError("Please agree to be contacted about your enquiry.", consentEl);
+    if (email && !emailEl.validity.valid) return formError(t("emailError"), emailEl);
+    if (!consentEl.checked) return formError(t("consentError"), consentEl);
 
     try {
       if (!registrationNonce) registrationNonce = newRegistrationNonce();
     } catch (error) {
-      return formError(error.message || "Secure chat is unavailable.");
+      return formError(t("secureError"));
     }
 
     isRegistering = true;
     startBtn.disabled = true;
-    var startLabel = startBtn.innerHTML;
-    startBtn.textContent = "Starting chat…";
-    statusEl.textContent = "Starting chat…";
+    languageSelect.disabled = true;
+    wrapper.querySelector(".aw-start-label").textContent = t("starting");
+    statusEl.textContent = t("starting");
     try {
       var response = await fetch(BASE_URL + "/api/widget/register", {
         method: "POST",
@@ -347,13 +509,19 @@
       });
       var data = await response.json().catch(function () { return null; });
       if (!response.ok) {
-        var serverMessage = data && data.error && typeof data.error.message === "string"
-          ? data.error.message : "Could not start chat. Please try again.";
-        throw new Error(serverMessage);
+        var code = data && data.error && data.error.code;
+        var problem = code === "registration_conflict" ? "registrationConflict"
+          : code === "registration_limited" ? "registrationLimited"
+          : code === "invalid_key" ? "registrationUnavailable" : "registrationFailed";
+        statusEl.textContent = t("registrationUnavailable");
+        formError(t(problem));
+        return;
       }
       if (!data || typeof data.conversationId !== "string" || !/^[a-f0-9-]{36}$/i.test(data.conversationId)
         || typeof data.sessionToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(data.sessionToken)) {
-        throw new Error("Chat registration returned an incomplete response. Please try again.");
+        statusEl.textContent = t("registrationUnavailable");
+        formError(t("incomplete"));
+        return;
       }
       conversationId = data.conversationId;
       sessionToken = data.sessionToken;
@@ -362,11 +530,12 @@
       saveSession();
       showChat();
     } catch (error) {
-      statusEl.textContent = "Registration unavailable";
-      formError(error && error.message ? error.message : "Could not start chat. Please try again.");
+      statusEl.textContent = t("registrationUnavailable");
+      formError(t("registrationFailed"));
     } finally {
       isRegistering = false;
-      startBtn.innerHTML = startLabel;
+      wrapper.querySelector(".aw-start-label").textContent = t("start");
+      languageSelect.disabled = false;
       startBtn.disabled = !config || isResuming;
     }
   }
@@ -389,7 +558,8 @@
     inputEl.style.height = "auto";
     sendBtn.disabled = true;
     isLoading = true;
-    statusEl.textContent = "Responding...";
+    statusEl.textContent = t("responding");
+    languageSelect.disabled = true;
 
     var assistantDiv = document.createElement("div");
     assistantDiv.className = "aw-msg aw-msg-assistant aw-msg-streaming";
@@ -405,11 +575,12 @@
         message: text,
         conversationId: conversationId,
         workspaceKey: PUBLIC_KEY,
+        locale: locale,
       }),
     })
       .then(function (response) {
         if (response.status === 401 || response.status === 404 || response.status === 410) {
-          showRegistration("This chat session ended. Start a new conversation.");
+          showRegistration(t("sessionEnded"));
           throw new Error("Chat session ended");
         }
         if (response.status === 429) {
@@ -422,15 +593,15 @@
             var code = problem && problem.error && problem.error.code;
             if (code === "turn_limit") {
               isTurnLimited = true;
-              statusEl.textContent = "Message limit reached";
-              var notice = addMessage("assistant", "This conversation has reached its message limit. Start another chat to continue.");
+              languageSelect.disabled = true;
+              statusEl.textContent = t("limitStatus");
+              var notice = addMessage("assistant", t("limitMessage"));
               var restart = document.createElement("button");
               restart.type = "button";
               restart.className = "aw-new-chat";
-              restart.textContent = "Start another chat";
+              restart.textContent = t("anotherChat");
               restart.addEventListener("click", function () {
-                consentEl.checked = false;
-                showRegistration("Start a new conversation to continue.");
+                showRegistration(t("startNew"));
               });
               notice.appendChild(restart);
               if (isOpen) restart.focus();
@@ -440,12 +611,14 @@
               if (!Number.isFinite(seconds) || seconds < 1) seconds = 3;
               seconds = Math.min(30, Math.ceil(seconds));
               cooldownUntil = Date.now() + seconds * 1000;
-              statusEl.textContent = "Please wait a moment";
-              addMessage("assistant", "Please wait " + seconds + " seconds before sending another message.");
+              languageSelect.disabled = true;
+              statusEl.textContent = t("waitStatus");
+              addMessage("assistant", t("waitSeconds").replace("{seconds}", String(seconds)));
               if (isOpen) inputEl.focus();
               window.setTimeout(function () {
                 if (!sessionToken || isTurnLimited || Date.now() < cooldownUntil) return;
-                statusEl.textContent = "Ask about Aureum";
+                statusEl.textContent = t("askStatus");
+                languageSelect.disabled = false;
                 sendBtn.disabled = !sessionToken || !inputEl.value.trim();
               }, seconds * 1000);
             }
@@ -461,8 +634,8 @@
         var completed = false;
 
         function interrupted() {
-          assistantDiv.textContent += (assistantDiv.textContent ? "\n\n" : "") + "The reply was interrupted or could not be saved. Please try again.";
-          statusEl.textContent = "Temporarily unavailable";
+          assistantDiv.textContent += (assistantDiv.textContent ? "\n\n" : "") + t("interrupted");
+          statusEl.textContent = t("temporaryUnavailable");
         }
 
         function read() {
@@ -492,7 +665,7 @@
                   return;
                 } else if (data.type === "done") {
                   completed = true;
-                  statusEl.textContent = "Ask about Aureum";
+                  statusEl.textContent = t("askStatus");
                   finish();
                   return;
                 }
@@ -505,14 +678,15 @@
       })
       .catch(function (error) {
         if (error && (error.message === "Chat session ended" || error.message === "Chat limit handled")) return finish();
-        assistantDiv.textContent = "Chat is temporarily unavailable. Please try again.";
-        statusEl.textContent = "Temporarily unavailable";
+        assistantDiv.textContent = t("chatUnavailable");
+        statusEl.textContent = t("temporaryUnavailable");
         finish();
       });
 
     function finish() {
       assistantDiv.classList.remove("aw-msg-streaming");
       isLoading = false;
+      languageSelect.disabled = isTurnLimited || Date.now() < cooldownUntil || isRegistering || isResuming;
       sendBtn.disabled = !sessionToken || isTurnLimited || Date.now() < cooldownUntil || !inputEl.value.trim();
     }
   }
@@ -560,19 +734,25 @@
       ".aw-status { font-size:11px; opacity:.88; }",
       ".aw-close { width:44px; height:44px; flex-shrink:0; border:0; border-radius:9px; background:transparent; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; }",
       ".aw-close:hover { background:rgba(255,255,255,.14); }",
+      ".aw-language-row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:56px; box-sizing:border-box; padding:6px 16px; border-bottom:1px solid var(--aw-border); background:#fbfaf7; flex-shrink:0; }",
+      ".aw-language-label { color:#536177; font-size:11px; font-weight:700; }",
+      ".aw-language-select { min-width:142px; min-height:44px; padding:4px 10px; border:1px solid #d9dce3; border-radius:8px; background:#fff; color:#172033; font:inherit; font-size:12px; font-weight:650; cursor:pointer; }",
+      ".aw-language-select:disabled { opacity:.6; cursor:wait; }",
       ".aw-intake { flex:1; min-height:0; overflow-y:auto; padding:18px; background:linear-gradient(#fff,#fbfaf7); }",
       ".aw-intro-label { display:block; color:#94732b; font-size:10px; font-weight:800; letter-spacing:.12em; }",
       ".aw-intro-title { margin:5px 0 6px; color:#172033; font-size:20px; line-height:1.2; letter-spacing:-.025em; }",
       ".aw-intro-message { margin:0 0 16px; color:var(--aw-muted); font-size:12px; line-height:1.5; white-space:pre-wrap; }",
       ".aw-lead-form { display:grid; gap:12px; }",
       ".aw-field { display:grid; gap:5px; color:#344054; font-size:12px; font-weight:650; }",
-      ".aw-field > span[aria-hidden] { color:#a46719; }",
-      ".aw-optional { margin-left:4px; color:#8b93a1; font-size:10px; font-weight:500; }",
+      ".aw-field [aria-hidden] { color:#a46719; }",
+      ".aw-optional { margin-inline-start:4px; color:#8b93a1; font-size:10px; font-weight:500; }",
       ".aw-field input { width:100%; box-sizing:border-box; min-height:44px; padding:10px 12px; border:1px solid #d9dce3; border-radius:9px; background:#fff; color:var(--aw-text); font:inherit; font-size:13px; font-weight:400; outline:none; }",
       ".aw-field input::placeholder { color:#98a2b3; }",
+      ".aw-field input[type=tel],.aw-field input[type=email] { direction:ltr; text-align:left; unicode-bidi:isolate; }",
       ".aw-field input:focus { border-color:var(--aw-gold); box-shadow:0 0 0 3px rgba(200,169,81,.18); }",
       ".aw-field input[aria-invalid=true] { border-color:#d92d20; }",
       ".aw-consent { display:flex; align-items:flex-start; gap:9px; color:#526075; font-size:11px; line-height:1.5; cursor:pointer; }",
+      ".aw-panel[dir=rtl] .aw-consent { font-size:12px; line-height:1.6; }",
       ".aw-consent input { flex:0 0 auto; width:18px; height:18px; margin:0; accent-color:var(--aw-primary); cursor:pointer; }",
       ".aw-consent input[aria-invalid=true] { outline:2px solid #d92d20; outline-offset:2px; }",
       ".aw-form-error { margin:0; padding:9px 10px; border-radius:8px; background:#fef3f2; color:#b42318; font-size:11px; line-height:1.45; }",
@@ -597,8 +777,11 @@
       ".aw-input::placeholder { color:var(--aw-muted); }",
       ".aw-send { width:44px; height:44px; border:0; border-radius:10px; background:var(--aw-primary); color:var(--aw-primary-text); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }",
       ".aw-send:disabled { opacity:.48; cursor:default; }",
+      ".aw-panel[dir=rtl] .aw-msg-user { border-bottom-right-radius:13px; border-bottom-left-radius:4px; text-align:right; }",
+      ".aw-panel[dir=rtl] .aw-msg-assistant { border-bottom-left-radius:13px; border-bottom-right-radius:4px; text-align:right; }",
+      ".aw-panel[dir=rtl] .aw-input { text-align:right; }",
       ".aw-send:not(:disabled):hover { background:var(--aw-primary-hover); }",
-      ".aw-bubble:focus-visible,.aw-close:focus-visible,.aw-send:focus-visible,.aw-start:focus-visible,.aw-retry:focus-visible,.aw-field input:focus-visible,.aw-consent input:focus-visible { outline:3px solid var(--aw-gold); outline-offset:3px; }",
+      ".aw-bubble:focus-visible,.aw-close:focus-visible,.aw-send:focus-visible,.aw-start:focus-visible,.aw-retry:focus-visible,.aw-language-select:focus-visible,.aw-field input:focus-visible,.aw-consent input:focus-visible { outline:3px solid var(--aw-gold); outline-offset:3px; }",
       "@media (max-width:480px) { .aw-wrapper { bottom:max(10px,env(safe-area-inset-bottom)); right:10px; } .aw-panel { width:calc(100vw - 20px); max-width:420px; height:calc(100dvh - 88px); min-height:0; border-radius:16px; } }",
       "@media (prefers-reduced-motion:reduce) { .aw-panel { animation:none; } .aw-bubble { transition:none; } }"
     ].join("\n");
