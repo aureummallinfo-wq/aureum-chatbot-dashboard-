@@ -274,6 +274,7 @@ export async function transitionDocument(input: KnowledgeTransitionInput): Promi
       "      OR (d.review_status = 'published' AND d.expires_at <= clock_timestamp())))",
       "   OR ($4 IN ('publish', 'reject') AND d.review_status = 'in_review'",
       "      AND d.submitted_by IS NOT NULL AND d.submitted_by <> $3::uuid",
+      "      AND (d.uploaded_by IS NULL OR d.uploaded_by <> $3::uuid)",
       "      AND ($4 <> 'publish' OR ($6::timestamptz > clock_timestamp()",
       "        AND $6::timestamptz <= clock_timestamp() + interval '365 days'))",
       "      AND ($4 <> 'reject' OR (char_length($5::text) BETWEEN 1 AND 500)))",

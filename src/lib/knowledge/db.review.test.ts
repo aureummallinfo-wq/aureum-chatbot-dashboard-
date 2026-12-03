@@ -25,6 +25,7 @@ describe("workspace knowledge publishing", () => {
     expect(query).toHaveBeenCalledTimes(1);
     const [sql, args] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("d.submitted_by <> $3::uuid");
+    expect(sql).toContain("d.uploaded_by IS NULL OR d.uploaded_by <> $3::uuid");
     expect(sql).toContain("actor.role IN ('owner', 'admin')");
     expect(sql).toContain("d.review_status = 'in_review'");
     expect(sql).toContain("INSERT INTO chatbot_knowledge_review_events");

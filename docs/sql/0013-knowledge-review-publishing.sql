@@ -23,7 +23,8 @@ ALTER TABLE chatbot_knowledge_documents
   ),
   ADD CONSTRAINT chatbot_knowledge_review_independent CHECK (
     review_status NOT IN ('published', 'rejected')
-    OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND reviewed_by <> submitted_by)
+    OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND reviewed_by <> submitted_by
+        AND (uploaded_by IS NULL OR reviewed_by <> uploaded_by))
   );
 
 CREATE UNIQUE INDEX chatbot_knowledge_document_workspace_identity

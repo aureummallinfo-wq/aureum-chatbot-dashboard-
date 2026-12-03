@@ -77,7 +77,7 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 ## Migration 0013
 
 - File: `0013-knowledge-review-publishing.sql`
-- SHA-256: `C2F23E65A7B61AA8105ACDDE41F633B1D799A883F9E6841B398E70083D7A12DC`
+- SHA-256: `AD3B274F53BEEFA076844D30AB7ECC498DF80D55AAFB8FF26C731DCA1552C644`
 - Scope: draft-by-default knowledge, independent approval with expiry, immutable reviewed source/chunks, append-only review history, workspace Activity actions, schema version 13. Existing ready documents become drafts and stop supplying widget/Test Lab evidence until submitted and independently published.
 
 
