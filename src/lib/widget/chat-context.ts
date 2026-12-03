@@ -59,8 +59,9 @@ function numericTokens(value: string) {
 
 /**
  * This is a conservative output screen, not proof that every statement is
- * supported. Workspace documents are processed/ready, not an editorially
- * approved release. Never emit raw provider tokens before this check.
+ * supported. Retrieval sees only published, unexpired workspace knowledge,
+ * but approval does not verify every model claim. Screen the entire reply
+ * before emitting any provider tokens.
  */
 export function widgetAnswerAccepted(reply: string, evidenceText: string, locale: WidgetLocale) {
   const trimmed = reply.trim();
@@ -92,8 +93,8 @@ export async function buildWidgetAnswerContext(
   try {
     await ensureKnowledgeTablesOnce();
     const chunks = await searchChunks(workspace.id, message, 5);
-    // Bound untrusted uploaded text before it becomes a provider prompt. Use
-    // exactly these excerpts for both the prompt and numeric output screen.
+    // Bound reviewed source text before it becomes a provider prompt. Treat it
+    // as untrusted data and use the same excerpts for the numeric output screen.
     const excerpts = chunks.map((chunk) => chunk.content.trim().slice(0, 2_000))
       .filter(Boolean);
     evidenceText = excerpts.join("\n").slice(0, 8_000);
