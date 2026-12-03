@@ -79,9 +79,9 @@ export default async function StudioPage() {
         <section className={styles.summary} aria-label="Studio status">
           <div className={styles.summaryItem}>
             <span className={styles.summaryLabel}>Knowledge ready</span>
-            <strong>{documents ? ready : "—"}</strong>
+            <strong>{documents ? ready : "-"}</strong>
             <span className={styles.summaryNote}>
-              {documents ? `${documents.length} total · ${processing} processing · ${errors} errors` : "Document status unavailable"}
+              {documents ? `${documents.length} total � ${processing} processing � ${errors} errors` : "Document status unavailable"}
             </span>
           </div>
           <div className={styles.summaryItem}>
@@ -119,7 +119,7 @@ export default async function StudioPage() {
                         tone={prompt === null || !promptConfigured ? "warning" : "good"}
                       />
                     </div>
-                    <p>Set the widget assistant’s instructions. Saving updates the live configuration.</p>
+                    <p>Set the widget assistant's instructions. Saving updates the live configuration.</p>
                   </div>
                   <Link className={styles.rowAction} href="/studio/system-prompt">
                     Edit <Icon name="arrow" size={15} />
@@ -172,7 +172,7 @@ export default async function StudioPage() {
                         <span className={styles.documentIcon}><Icon name="document" size={18} /></span>
                         <div className={styles.documentInfo}>
                           <strong title={document.title}>{document.title}</strong>
-                          <span>{document.category || "Uncategorized"} · {formatDate(document.updated_at)}</span>
+                          <span>{document.category || "Uncategorized"} � {formatDate(document.updated_at)}</span>
                         </div>
                         <StatusPill label={status.label} tone={status.tone} />
                       </li>
@@ -215,8 +215,8 @@ export default async function StudioPage() {
               </div>
               <div className={styles.availabilityRow}>
                 <span className={styles.availabilityIcon}><Icon name="test" size={18} /></span>
-                <div><strong><Link href="/studio/test-lab">Test Lab</Link></strong><small>Preview widget answers in isolated runs without customer records.</small></div>
-                <StatusPill label="Isolated preview" />
+                <div><strong>Test Lab</strong><small>Scenario composer runs in local development.</small></div>
+                <StatusPill label="Local only" />
               </div>
               <div className={styles.availabilityRow}>
                 <span className={styles.availabilityIcon}><Icon name="agent" size={18} /></span>
