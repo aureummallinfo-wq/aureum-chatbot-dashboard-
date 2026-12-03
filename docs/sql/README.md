@@ -56,6 +56,12 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 - SHA-256: `37C41F2508DA924C476941DBD6B7141B825952264657CED506E378B93DE75A6E`
 - Scope: one-time hashed workspace invitation links, expiration, acceptance and revocation lifecycle, and schema version 9. Reapply `runtime-role-template.sql` to grant invitation DML and membership deletion to the runtime role.
 
+## Migration 0010
+
+- File: `0010-workspace-activity.sql`
+- SHA-256: `71A4C1B75934E6CFE11CA0341976B06185E6EE938185C723B4AC4AC60D181A1D`
+- Scope: workspace-scoped append-only activity with database-owned timestamps and IDs, constrained non-sensitive details, timeline/filter indexes, and schema version 10. Apply after 0009; reapply `runtime-role-template.sql` for SELECT/INSERT only. Activity begins with instrumented changes after migration, with no historical backfill.
+
 ## Staging application
 
 Run from an authorized environment with `psql` installed:
@@ -70,6 +76,7 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0006-age
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0007-conversation-flow-builder.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0008-auth-widget-knowledge.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0009-workspace-team-invitations.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0010-workspace-activity.sql
 ```
 
 Before applying it:
