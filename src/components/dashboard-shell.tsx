@@ -9,7 +9,7 @@ import { BrandMark } from "./brand-mark";
 export { Icon, PageEyebrow, SectionHeading } from "./dashboard-primitives";
 export type { IconName } from "./dashboard-primitives";
 
-type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "settings" | "team";
+type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "settings" | "team" | "activity";
 
 const primaryNavigation = [
   { key: "overview", label: "Overview", href: "/", icon: "overview" },
@@ -24,6 +24,7 @@ const lifecycleNavigation = [
   { key: "apikeys", label: "API Keys", icon: "key", href: "/settings/api-keys" },
   { key: "widget", label: "Widget", icon: "globe", href: "/settings/widget" },
   { key: "team", label: "Team", icon: "users", href: "/settings/team" },
+  { key: "activity", label: "Activity", icon: "audit", href: "/settings/activity" },
 ] as const;
 
 const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
@@ -37,9 +38,10 @@ const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
   widget: { section: "Deploy", page: "Chat Widget" },
   settings: { section: "Workspace", page: "Settings" },
   team: { section: "Settings", page: "Team" },
+  activity: { section: "Settings", page: "Activity" },
 };
 
-function NavigationGroups({ active }: { active: NavigationKey }) {
+function NavigationGroups({ active, canViewActivity }: { active: NavigationKey; canViewActivity: boolean }) {
   return (
     <>
       <div className="navGroup">
@@ -59,7 +61,7 @@ function NavigationGroups({ active }: { active: NavigationKey }) {
       </div>
       <div className="navGroup navLifecycle">
         <p className="navGroupLabel">Manage</p>
-        {lifecycleNavigation.map((item) => (
+        {lifecycleNavigation.filter((item) => item.key !== "activity" || canViewActivity).map((item) => (
           <Link
             aria-current={active === item.key ? "page" : undefined}
             aria-label={item.label}
@@ -144,7 +146,7 @@ export async function DashboardShell({ active, children }: { active: NavigationK
           <div><strong>{workspaceName}</strong><small>{currentEnvironment} workspace</small></div>
         </div>
         <nav className="sidebarNav" id="desktop-sidebar-nav">
-          <NavigationGroups active={active} />
+          <NavigationGroups active={active} canViewActivity={role === "owner" || role === "admin"} />
         </nav>
         <div className="sidebarBottom">
           <Link aria-label="Settings" aria-current={active === "settings" ? "page" : undefined} className={`sidebarLink sidebarUtility${active === "settings" ? " sidebarLinkActive" : ""}`} href="/settings" title="Settings">
@@ -163,7 +165,7 @@ export async function DashboardShell({ active, children }: { active: NavigationK
                 <div><strong>Aureum AI</strong><small>{workspaceName}</small></div>
               </div>
               <nav aria-label="Mobile navigation" className="mobileNavigationLinks">
-                <NavigationGroups active={active} />
+                <NavigationGroups active={active} canViewActivity={role === "owner" || role === "admin"} />
               </nav>
               <div className="mobileNavigationFooter">
                 <Link aria-label="Settings" aria-current={active === "settings" ? "page" : undefined} className={`sidebarLink sidebarUtility${active === "settings" ? " sidebarLinkActive" : ""}`} href="/settings">
