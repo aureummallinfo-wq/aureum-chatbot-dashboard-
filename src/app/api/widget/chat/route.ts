@@ -1,10 +1,13 @@
 import { z } from "zod";
 import {
-  getWorkspaceByPublicKey, getConversationMessages, storeMessage, ensureWidgetTablesOnce,
+  getWorkspaceByPublicKey, getRecentConversationMessages, storeMessage, ensureWidgetTablesOnce,
 } from "@/lib/widget/db";
 import { assertWidgetLeadOrigin, widgetLeadHeaders, widgetLeadJson, widgetLeadOptions } from "@/lib/widget/lead-cors";
 import { claimWidgetTurn, verifiedWidgetSession, widgetBearer } from "@/lib/widget/session-auth";
-import { buildWidgetAnswerContext, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
+import {
+  buildWidgetAnswerContext, widgetAnswerAccepted, widgetKnowledgeFallback,
+  widgetModelFromEnvironment, WidgetLocaleSchema,
+} from "@/lib/widget/chat-context";
 import { HttpRequestGuardError, readJsonRequest } from "@/lib/http/request-guard";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +17,15 @@ const ChatBodySchema = z.strictObject({
   message: z.string().trim().min(1).max(2000),
   conversationId: z.uuid(),
   workspaceKey: z.string().regex(/^pk_[A-Za-z0-9_-]{24,128}$/),
+  locale: WidgetLocaleSchema.default("en"),
 });
+
+const ProviderReplySchema = z.object({
+  choices: z.array(z.object({
+    message: z.object({ content: z.string().nullable() }),
+  })).min(1),
+});
+const MAX_PROVIDER_BYTES = 128 * 1024;
 
 export function OPTIONS(request: Request) {
   return widgetLeadOptions(request);
@@ -28,6 +39,44 @@ function errorJson(request: Request, status: number, code: string, message: stri
 
 function streamEvent(value: unknown) {
   return "data: " + JSON.stringify(value) + "\n\n";
+}
+
+async function readProviderReply(response: Response) {
+  if (!response.body) throw new Error("Provider response missing body.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let body = "";
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      size += result.value.byteLength;
+      if (size > MAX_PROVIDER_BYTES) throw new Error("Provider response too large.");
+      body += decoder.decode(result.value, { stream: true });
+    }
+    body += decoder.decode();
+    const parsed = ProviderReplySchema.parse(JSON.parse(body));
+    return parsed.choices[0].message.content?.trim() ?? "";
+  } catch (cause) {
+    await reader.cancel().catch(() => {});
+    throw cause;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function replyStream(request: Request, conversationId: string, reply: string) {
+  const headers = widgetLeadHeaders(request);
+  headers.set("Content-Type", "text/event-stream");
+  headers.set("Cache-Control", "no-cache, no-store");
+  headers.set("Connection", "keep-alive");
+  return new Response(
+    streamEvent({ type: "meta", conversationId }) +
+    streamEvent({ type: "token", token: reply }) +
+    streamEvent({ type: "done" }),
+    { status: 200, headers },
+  );
 }
 
 export async function POST(request: Request) {
@@ -63,8 +112,7 @@ export async function POST(request: Request) {
     if (Number(session.chat_turn_count) >= 40) {
       return errorJson(request, 429, "turn_limit", "This chat has reached its message limit.");
     }
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (!apiKey) return errorJson(request, 503, "ai_not_configured", "AI provider is not configured.");
+
     const claimed = await claimWidgetTurn({
       workspaceId: workspace.id, conversationId: session.id, sessionToken: token,
     });
@@ -80,95 +128,67 @@ export async function POST(request: Request) {
       }
       return errorJson(request, 429, "cooldown", "Please wait a few seconds before sending another message.");
     }
-    const model = widgetModelFromEnvironment();
-    const history = await getConversationMessages(session.id, 20);
-    const messages = history.map((entry) => ({ role: entry.role, content: entry.content }));
-    messages.push({ role: "user" as const, content: input.message });
-    const { systemPrompt } = await buildWidgetAnswerContext(workspace, input.message);
 
-    let openaiResponse: Response;
-    try {
-      openaiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model, stream: true, max_tokens: 500,
-          messages: [{ role: "system", content: systemPrompt }, ...messages],
-        }),
-      });
-    } catch {
-      return errorJson(request, 502, "ai_error", "AI service is unavailable.");
-    }
-    if (!openaiResponse.ok || !openaiResponse.body) {
-      await openaiResponse.body?.cancel().catch(() => {});
-      return errorJson(request, 502, "ai_error", "AI service returned an error.");
+    const context = await buildWidgetAnswerContext(workspace, input.message, input.locale);
+    const needsProvider = context.knowledge.status === "matched";
+    const apiKey = needsProvider ? process.env.OPENAI_API_KEY?.trim() : null;
+    if (needsProvider && !apiKey) {
+      return errorJson(request, 503, "ai_not_configured", "AI provider is not configured.");
     }
 
-    // The bounded turn was claimed before model work; only now persist content.
-    const conversationId = session.id;
+    let reply = widgetKnowledgeFallback(input.locale,
+      context.knowledge.status === "none" ? "none" : "unavailable");
+
+    if (needsProvider && apiKey) {
+      let history: Awaited<ReturnType<typeof getRecentConversationMessages>>;
+      try {
+        history = await getRecentConversationMessages(session.id, 20);
+      } catch {
+        return errorJson(request, 503, "storage_unavailable", "Conversation could not be loaded.");
+      }
+      let upstream: Response;
+      try {
+        upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: widgetModelFromEnvironment(), stream: false, max_tokens: 500,
+            messages: [
+              { role: "system", content: context.systemPrompt },
+              ...history.map((entry) => ({ role: entry.role, content: entry.content })),
+              { role: "user", content: input.message },
+            ],
+          }),
+          cache: "no-store",
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
+        });
+      } catch {
+        return errorJson(request, 502, "ai_error", "AI service is unavailable.");
+      }
+      if (!upstream.ok) {
+        await upstream.body?.cancel().catch(() => {});
+        return errorJson(request, 502, "ai_error", "AI service returned an error.");
+      }
+      try {
+        const candidate = await readProviderReply(upstream);
+        // Processed workspace chunks are evidence, not editorially approved facts.
+        // This conservative screen cannot prove every nonnumeric claim.
+        reply = widgetAnswerAccepted(candidate, context.evidenceText ?? "", input.locale)
+          ? candidate : widgetKnowledgeFallback(input.locale, "none");
+      } catch {
+        return errorJson(request, 502, "ai_error", "AI service returned an invalid response.");
+      }
+    }
+
+    // No customer-visible token is emitted until both messages are persisted.
     try {
-      await storeMessage(conversationId, "user", input.message);
+      await storeMessage(session.id, "user", input.message);
+      await storeMessage(session.id, "assistant", reply);
     } catch {
-      await openaiResponse.body.cancel().catch(() => {});
       return errorJson(request, 503, "storage_unavailable", "Conversation could not be saved.");
     }
 
-    const reader = openaiResponse.body.getReader();
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
-    let cancelled = false;
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        let fullResponse = "";
-        controller.enqueue(encoder.encode(streamEvent({ type: "meta", conversationId })));
-        try {
-          let buffer = "";
-          while (true) {
-            const result = await reader.read();
-            if (result.done || cancelled) break;
-            buffer += decoder.decode(result.value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() ?? "";
-            for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith("data: ")) continue;
-              const data = trimmed.slice(6);
-              if (data === "[DONE]") continue;
-              try {
-                const parsed = JSON.parse(data) as { choices?: Array<{ delta?: { content?: unknown } }> };
-                const delta = parsed.choices?.[0]?.delta?.content;
-                if (typeof delta === "string" && delta) {
-                  fullResponse += delta;
-                  controller.enqueue(encoder.encode(streamEvent({ type: "token", token: delta })));
-                }
-              } catch {
-                // Upstream may include non-JSON status lines.
-              }
-            }
-          }
-          if (cancelled) return;
-          if (fullResponse) await storeMessage(conversationId, "assistant", fullResponse);
-          controller.enqueue(encoder.encode(streamEvent({ type: "done" })));
-        } catch {
-          if (!cancelled) controller.enqueue(encoder.encode(streamEvent({
-            type: "error", message: "The response was interrupted or could not be saved.",
-          })));
-        } finally {
-          if (!cancelled) controller.close();
-          reader.releaseLock();
-        }
-      },
-      async cancel() {
-        cancelled = true;
-        await reader.cancel().catch(() => {});
-      },
-    });
-
-    const headers = widgetLeadHeaders(request);
-    headers.set("Content-Type", "text/event-stream");
-    headers.set("Cache-Control", "no-cache, no-store");
-    headers.set("Connection", "keep-alive");
-    return new Response(stream, { status: 200, headers });
+    return replyStream(request, session.id, reply);
   } catch {
     return errorJson(request, 503, "widget_unavailable", "Chat is temporarily unavailable.");
   }

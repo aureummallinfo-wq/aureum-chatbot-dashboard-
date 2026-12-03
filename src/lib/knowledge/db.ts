@@ -144,10 +144,10 @@ export async function deleteDocument(documentId: string, workspaceId: string, ac
 
 export async function searchChunks(workspaceId: string, query: string, limit = 5): Promise<KnowledgeChunk[]> {
   const db = getSqlExecutor();
-  const searchTerms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((t) => t.length > 2)
+  // Extract literal words in every supported script. Punctuation such as % or _
+  // must never become a LIKE wildcard that turns a no-evidence query into a hit.
+  const searchTerms = (query.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .filter((term) => Array.from(term).length > 2)
     .slice(0, 10);
 
   if (searchTerms.length === 0) return [];
@@ -158,7 +158,7 @@ export async function searchChunks(workspaceId: string, query: string, limit = 5
   return (await db.query(
     `SELECT c.id, c.document_id, c.workspace_id, c.chunk_index, c.content, c.token_count, c.created_at
      FROM chatbot_knowledge_chunks c
-     JOIN chatbot_knowledge_documents d ON d.id = c.document_id
+     JOIN chatbot_knowledge_documents d ON d.id = c.document_id AND d.workspace_id = $1
      WHERE c.workspace_id = $1 AND d.status = 'ready' AND (${likeConditions})
      ORDER BY c.token_count ASC
      LIMIT ${limit}`,

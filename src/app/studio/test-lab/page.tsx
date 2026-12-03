@@ -17,7 +17,7 @@ export default async function TestLabPage() {
           <div>
             <PageEyebrow>AI Studio / Test Lab</PageEyebrow>
             <h1>Test the Aureum assistant</h1>
-            <p>Preview a reply using the current widget prompt, knowledge, and configured AI provider. Each question runs as an isolated turn.</p>
+            <p>Preview the live widget response in English, Urdu, or Roman Urdu. Each question runs as an isolated turn without creating a lead.</p>
           </div>
           <div className={styles.heroActions}>
             <Link className="button buttonSecondary" href="/studio/system-prompt">Edit prompt</Link>
