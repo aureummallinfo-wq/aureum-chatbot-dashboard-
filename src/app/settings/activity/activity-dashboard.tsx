@@ -71,7 +71,10 @@ function isActivityResponse(value: unknown): value is ActivityResponse {
 
 function dateBounds(filters: Filters): { from?: string; to?: string } {
   if (filters.range === "custom") {
-    return { from: filters.from || undefined, to: filters.to || undefined };
+    const from = filters.from ? new Date(filters.from + "T00:00:00").toISOString() : undefined;
+    const to = filters.to ? new Date(filters.to + "T00:00:00") : undefined;
+    if (to) to.setDate(to.getDate() + 1);
+    return { from, to: to?.toISOString() };
   }
   if (filters.range === "all") return {};
   const days = filters.range === "7d" ? 7 : filters.range === "90d" ? 90 : 30;
@@ -152,7 +155,7 @@ function timeLabel(iso: string): string {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(eventDate(iso));
 }
 function fullDateLabel(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short", timeZoneName: "short" }).format(eventDate(iso));
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" }).format(eventDate(iso));
 }
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "A";
@@ -166,6 +169,21 @@ function safeFieldNames(details: Record<string, unknown>, key: "changedFields" |
 function roleName(value: unknown): string | null {
   return value === "owner" || value === "admin" || value === "member"
     ? value.charAt(0).toUpperCase() + value.slice(1) : null;
+}
+
+export function ActivityEventRow({ event, onOpen }: { event: ActivityEvent; onOpen: () => void }) {
+  const category = categoryFor(event.action);
+  const icon = category === "team" ? "users" : category === "knowledge" ? "knowledge" : category === "widget" ? "globe" : category === "profile" ? "settings" : "audit";
+  return (
+    <li>
+      <button className={styles.eventButton} type="button" onClick={onOpen} aria-label={actionLabel(event.action) + " by " + event.actor.name + " at " + fullDateLabel(event.occurredAt) + ". View details"}>
+        <span className={styles.eventIcon} data-category={category}><Icon name={icon} /></span>
+        <span className={styles.eventBody}><strong>{actionLabel(event.action)}</strong><span><b>{event.actor.name}</b><span aria-hidden="true"> · </span>{resourceLabel(event.resourceType)}</span></span>
+        <time dateTime={event.occurredAt}>{timeLabel(event.occurredAt)}</time>
+        <span className={styles.eventChevron} aria-hidden="true">›</span>
+      </button>
+    </li>
+  );
 }
 
 export function ActivityDashboard() {
@@ -330,8 +348,8 @@ export function ActivityDashboard() {
           {activeFilters && <button className={styles.clearButton} type="button" onClick={resetFilters}>Clear filters</button>}
         </div>
         {filters.range === "custom" && <div className={styles.customRange}>
-          <label className={styles.filterField}><span>From</span><input type="date" value={filters.from} min={filters.to ? shiftDate(filters.to, -365) : undefined} max={filters.to || undefined} onChange={(event) => updateFilter("from", event.target.value)} /></label>
-          <label className={styles.filterField}><span>To</span><input type="date" value={filters.to} min={filters.from || undefined} max={filters.from ? shiftDate(filters.from, 365) : undefined} onChange={(event) => updateFilter("to", event.target.value)} /></label>
+          <label className={styles.filterField}><span>From</span><input type="date" value={filters.from} min={filters.to ? shiftDate(filters.to, -364) : undefined} max={filters.to || undefined} onChange={(event) => updateFilter("from", event.target.value)} /></label>
+          <label className={styles.filterField}><span>To</span><input type="date" value={filters.to} min={filters.from || undefined} max={filters.from ? shiftDate(filters.from, 364) : undefined} onChange={(event) => updateFilter("to", event.target.value)} /></label>
         </div>}
 
         <div className={styles.results} aria-busy={loading || loadingMore}>
@@ -358,14 +376,7 @@ export function ActivityDashboard() {
           </div>}
           {!loading && data && groups.map((group) => <section className={styles.dayGroup} key={group.day}>
             <h3>{dateHeading(group.events[0].occurredAt)}</h3>
-            <ol className={styles.eventList}>{group.events.map((event) => <li key={event.id}>
-              <button className={styles.eventButton} type="button" onClick={() => { previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setSelected(event); }} aria-label={actionLabel(event.action) + " by " + event.actor.name + " at " + fullDateLabel(event.occurredAt) + ". View details"}>
-                <span className={styles.eventIcon} data-category={categoryFor(event.action)}><Icon name={categoryFor(event.action) === "team" ? "users" : categoryFor(event.action) === "knowledge" ? "knowledge" : categoryFor(event.action) === "widget" ? "globe" : categoryFor(event.action) === "profile" ? "settings" : "audit"} /></span>
-                <span className={styles.eventBody}><strong>{actionLabel(event.action)}</strong><span><b>{event.actor.name}</b><span aria-hidden="true"> · </span>{resourceLabel(event.resourceType)}</span></span>
-                <time dateTime={event.occurredAt}>{timeLabel(event.occurredAt)}</time>
-                <span className={styles.eventChevron} aria-hidden="true">›</span>
-              </button>
-            </li>)}</ol>
+            <ol className={styles.eventList}>{group.events.map((event) => <ActivityEventRow key={event.id} event={event} onOpen={() => { previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setSelected(event); }} />)}</ol>
           </section>)}
           {!loading && data?.nextCursor && <div className={styles.pagination}>
             {moreError && <p role="alert">{moreError}</p>}
