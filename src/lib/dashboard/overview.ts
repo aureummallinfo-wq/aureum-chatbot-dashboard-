@@ -44,10 +44,12 @@ export type OverviewConversation = {
 
 export type KnowledgeSummary = {
   total: number;
-  ready: number;
+  live: number;
+  unpublished: number;
   processing: number;
   error: number;
   chunks: number;
+  liveChunks: number;
 };
 
 export type DashboardOverview = {
@@ -97,14 +99,24 @@ export function buildSevenDayTrend(
 }
 
 export function summarizeKnowledge(
-  documents: Array<Pick<KnowledgeDocument, "status" | "chunk_count">>,
+  documents: Array<Pick<KnowledgeDocument, "status" | "chunk_count" | "is_live">>,
 ): KnowledgeSummary {
   return documents.reduce<KnowledgeSummary>((summary, document) => {
     summary.total += 1;
-    summary[document.status] += 1;
-    summary.chunks += numberValue(document.chunk_count);
+    const chunks = numberValue(document.chunk_count);
+    summary.chunks += chunks;
+    if (document.is_live) {
+      summary.live += 1;
+      summary.liveChunks += chunks;
+    } else if (document.status === "ready") {
+      summary.unpublished += 1;
+    } else if (document.status === "processing") {
+      summary.processing += 1;
+    } else {
+      summary.error += 1;
+    }
     return summary;
-  }, { total: 0, ready: 0, processing: 0, error: 0, chunks: 0 });
+  }, { total: 0, live: 0, unpublished: 0, processing: 0, error: 0, chunks: 0, liveChunks: 0 });
 }
 
 export async function getDashboardOverview(
