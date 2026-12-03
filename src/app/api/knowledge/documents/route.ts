@@ -20,7 +20,11 @@ export async function GET() {
   }
 
   await ensureKnowledgeTablesOnce();
-  const documents = await listDocuments(session.workspaceId);
+  const documents = (await listDocuments(session.workspaceId)).map((document) =>
+    session.role === "owner" || session.role === "admin"
+      ? document
+      : { ...document, review_note: null },
+  );
   return respond({ documents });
 }
 

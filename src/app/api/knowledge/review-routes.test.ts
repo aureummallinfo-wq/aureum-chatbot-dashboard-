@@ -62,12 +62,18 @@ beforeEach(() => {
 describe("knowledge publishing API", () => {
   it("lists workspace metadata to members without caching", async () => {
     member();
-    vi.mocked(listDocuments).mockResolvedValue([{ id: documentId, review_status: "draft", content: "" }] as never);
+    vi.mocked(listDocuments).mockResolvedValue([{ id: documentId, review_status: "draft", review_note: "Private reviewer context", content: "" }] as never);
     const response = await listDocumentsRoute();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
-    expect(await response.json()).toMatchObject({ documents: [{ id: documentId, review_status: "draft" }] });
+    expect(await response.json()).toMatchObject({ documents: [{ id: documentId, review_status: "draft", review_note: null }] });
     expect(listDocuments).toHaveBeenCalledWith("workspace-id");
+  });
+
+  it("shows review notes to workspace admins", async () => {
+    vi.mocked(listDocuments).mockResolvedValue([{ id: documentId, review_note: "Needs revision", content: "" }] as never);
+    const response = await listDocumentsRoute();
+    expect((await response.json()).documents[0].review_note).toBe("Needs revision");
   });
 
   it("keeps extracted text and review history limited to admins", async () => {
