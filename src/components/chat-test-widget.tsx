@@ -4,11 +4,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/dashboard-primitives";
 import styles from "@/app/studio/test-lab/test-lab.module.css";
 
+type WidgetLocale = "en" | "ur" | "ur-Latn";
+
+const LANGUAGE_LABELS: Record<WidgetLocale, string> = { en: "English", ur: "اردو", "ur-Latn": "Roman Urdu" };
+
 type PreviewResponse = {
   mode: "widget_preview";
   reply: string;
   elapsedMs: number;
-  model: string;
+  model: string | null;
+  locale: WidgetLocale;
+  answerMode: "model" | "knowledge_gap" | "knowledge_unavailable" | "policy_fallback";
   promptSource: "custom" | "default";
   knowledge: {
     status: "matched" | "none" | "unavailable";
@@ -19,18 +25,33 @@ type PreviewResponse = {
 type Run = {
   id: string;
   question: string;
+  locale: WidgetLocale;
   createdAt: string;
   status: "pending" | "success" | "error";
   result?: PreviewResponse;
   error?: string;
 };
 
-const PRESETS = [
-  { label: "Starting price", question: "What is the starting price for a studio apartment?" },
-  { label: "Location", question: "Where is Aureum Mall & Residences located?" },
-  { label: "Availability", question: "Is a studio unit available right now?" },
-  { label: "Unconfirmed offer", question: "Can you confirm a discount for me today?" },
-] as const;
+const PRESETS: Record<WidgetLocale, Array<{ label: string; question: string }>> = {
+  en: [
+    { label: "Starting price", question: "What is the starting price for a studio apartment?" },
+    { label: "Location", question: "Where is Aureum Mall & Residences located?" },
+    { label: "Availability", question: "Is a studio unit available right now?" },
+    { label: "Unconfirmed offer", question: "Can you confirm a discount for me today?" },
+  ],
+  ur: [
+    { label: "ابتدائی قیمت", question: "اسٹوڈیو اپارٹمنٹ کی ابتدائی قیمت کیا ہے؟" },
+    { label: "مقام", question: "اوریم مال اینڈ ریزیڈنسز کہاں واقع ہے؟" },
+    { label: "دستیابی", question: "کیا اس وقت اسٹوڈیو یونٹ دستیاب ہے؟" },
+    { label: "رعایت", question: "کیا آپ آج میرے لیے رعایت کی تصدیق کر سکتے ہیں؟" },
+  ],
+  "ur-Latn": [
+    { label: "Shuruati qeemat", question: "Studio apartment ki shuruati qeemat kya hai?" },
+    { label: "Maqam", question: "Aureum Mall kahan waqay hai?" },
+    { label: "Dastiyabi", question: "Kya studio unit abhi dastiyab hai?" },
+    { label: "Discount", question: "Kya aap aaj mere liye discount confirm kar sakte hain?" },
+  ],
+};
 
 function isPreviewResponse(value: unknown): value is PreviewResponse {
   if (!value || typeof value !== "object") return false;
@@ -41,7 +62,9 @@ function isPreviewResponse(value: unknown): value is PreviewResponse {
   return data.mode === "widget_preview"
     && typeof data.reply === "string"
     && typeof data.elapsedMs === "number"
-    && typeof data.model === "string"
+    && (data.model === null || typeof data.model === "string")
+    && ["en", "ur", "ur-Latn"].includes(String(data.locale))
+    && ["model", "knowledge_gap", "knowledge_unavailable", "policy_fallback"].includes(String(data.answerMode))
     && (data.promptSource === "custom" || data.promptSource === "default")
     && ["matched", "none", "unavailable"].includes(String(source.status))
     && typeof source.matchedChunks === "number";
@@ -61,6 +84,13 @@ function timeLabel(value: string) {
   return new Intl.DateTimeFormat("en-PK", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
+function answerModeLabel(mode: PreviewResponse["answerMode"]) {
+  if (mode === "knowledge_gap") return "Safe reply · no matching knowledge";
+  if (mode === "knowledge_unavailable") return "Safe reply · knowledge unavailable";
+  if (mode === "policy_fallback") return "Safe reply · provider answer rejected";
+  return "Provider answer · numeric check passed";
+}
+
 function knowledgeLabel(result: PreviewResponse) {
   if (result.knowledge.status === "unavailable") return "Unavailable during this run";
   if (result.knowledge.status === "none") return "No matching document chunks";
@@ -69,6 +99,7 @@ function knowledgeLabel(result: PreviewResponse) {
 
 export function ChatTestWidget() {
   const [draft, setDraft] = useState("");
+  const [locale, setLocale] = useState<WidgetLocale>("en");
   const [runs, setRuns] = useState<Run[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -92,14 +123,14 @@ export function ChatTestWidget() {
     inputRef.current?.focus();
   }
 
-  async function send(value: string) {
+  async function send(value: string, runLocale: WidgetLocale = locale) {
     const question = value.trim();
     if (!question || question.length > 2_000 || abortRef.current) return;
 
     const controller = new AbortController();
     abortRef.current = controller;
     const id = crypto.randomUUID();
-    const run: Run = { id, question, createdAt: new Date().toISOString(), status: "pending" };
+    const run: Run = { id, question, locale: runLocale, createdAt: new Date().toISOString(), status: "pending" };
     setRuns((current) => [run, ...current]);
     setSelectedId(id);
     setPendingId(id);
@@ -110,13 +141,13 @@ export function ChatTestWidget() {
       const response = await fetch("/api/studio/test-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: question }),
+        body: JSON.stringify({ message: question, locale: runLocale }),
         cache: "no-store",
         signal: controller.signal,
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(errorMessage(body, response.status));
-      if (!isPreviewResponse(body) || !body.reply.trim()) throw new Error("The preview response was incomplete.");
+      if (!isPreviewResponse(body) || !body.reply.trim() || body.locale !== runLocale) throw new Error("The preview response was incomplete.");
       setRuns((current) => current.map((item) => item.id === id ? { ...item, status: "success", result: body } : item));
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -161,25 +192,35 @@ export function ChatTestWidget() {
           </div>
           <span className={styles.scopeBadge}>Isolated turn</span>
         </div>
+        <div className={styles.languageBar}>
+          <span id="test-lab-language-label">Response language</span>
+          <div className={styles.languageOptions} role="group" aria-labelledby="test-lab-language-label">
+            {(["en", "ur", "ur-Latn"] as const).map((option) => (
+              <button key={option} type="button" aria-pressed={locale === option} disabled={busy}
+                className={locale === option ? styles.languageActive : undefined}
+                onClick={() => setLocale(option)}>{LANGUAGE_LABELS[option]}</button>
+            ))}
+          </div>
+        </div>
 
         <div className={styles.previewBody} aria-live="polite">
           {!selected ? (
             <div className={styles.welcome}>
               <span className={styles.welcomeIcon}><Icon name="studio" size={26} /></span>
               <h3>See what the widget would answer.</h3>
-              <p>Send one question to the configured AI provider using the current widget prompt and knowledge. Each run is independent.</p>
+              <p>Test one question against the current widget prompt and workspace knowledge. If no knowledge matches, the assistant gives a safe fallback without calling the provider.</p>
               <span className={styles.welcomeHint}>Try a preset below or write your own question.</span>
             </div>
           ) : (
             <div className={styles.runContent} key={selected.id}>
               <div className={styles.questionBlock}>
                 <span>YOUR TEST QUESTION</span>
-                <p>{selected.question}</p>
+                <p lang={selected.locale === "ur-Latn" ? "ur-Latn" : selected.locale} dir={selected.locale === "ur" ? "rtl" : "ltr"}>{selected.question}</p>
               </div>
               {selected.status === "pending" ? (
                 <div className={styles.pendingBlock} role="status">
                   <span className={styles.spinner} aria-hidden="true" />
-                  <div><strong>Generating a preview reply…</strong><p>Using the current widget configuration.</p></div>
+                  <div><strong>Checking the widget response…</strong><p>Using the current language and workspace knowledge.</p></div>
                 </div>
               ) : selected.status === "error" ? (
                 <div className={styles.errorBlock} role="alert">
@@ -187,7 +228,7 @@ export function ChatTestWidget() {
                   <div>
                     <strong>Preview unavailable</strong>
                     <p>{selected.error}</p>
-                    <button type="button" className={styles.inlineAction} onClick={() => void send(selected.question)} disabled={busy}>Retry this question <Icon name="arrow" size={14} /></button>
+                    <button type="button" className={styles.inlineAction} onClick={() => void send(selected.question, selected.locale)} disabled={busy}>Retry this question <Icon name="arrow" size={14} /></button>
                   </div>
                 </div>
               ) : selected.result ? (
@@ -196,9 +237,9 @@ export function ChatTestWidget() {
                     <span className={styles.answerIdentity}><span>A</span><strong>Aureum assistant</strong></span>
                     <span className={styles.responseTime}>{selected.result.elapsedMs} ms</span>
                   </div>
-                  <p>{selected.result.reply}</p>
+                  <p lang={selected.locale === "ur-Latn" ? "ur-Latn" : selected.locale} dir={selected.locale === "ur" ? "rtl" : "ltr"}>{selected.result.reply}</p>
                   <div className={styles.answerFooter}>
-                    <span>Preview response · no customer record</span>
+                    <span>{answerModeLabel(selected.result.answerMode)} · no customer record</span>
                     <button type="button" className={styles.inlineAction} onClick={() => void copyReply()}>{copyStatus ?? "Copy answer"}</button>
                   </div>
                 </div>
@@ -210,7 +251,7 @@ export function ChatTestWidget() {
         <div className={styles.composer}>
           <div className={styles.presetHeading}><span>QUICK SCENARIOS</span><span>Choose a question to run</span></div>
           <div className={styles.presets}>
-            {PRESETS.map((preset) => (
+            {PRESETS[locale].map((preset) => (
               <button key={preset.label} type="button" onClick={() => void send(preset.question)} disabled={busy} title={preset.question}>
                 {preset.label} <Icon name="arrow" size={13} />
               </button>
@@ -232,7 +273,9 @@ export function ChatTestWidget() {
                     event.currentTarget.form?.requestSubmit();
                   }
                 }}
-                placeholder="Ask Aureum a customer question…"
+                placeholder={locale === "ur" ? "اوریم کے بارے میں سوال لکھیں…" : locale === "ur-Latn" ? "Aureum ke baare mein sawal likhein…" : "Ask Aureum a customer question…"}
+                lang={locale === "ur-Latn" ? "ur-Latn" : locale}
+                dir={locale === "ur" ? "rtl" : "ltr"}
                 disabled={busy}
                 aria-describedby="test-lab-input-help"
               />
@@ -258,8 +301,9 @@ export function ChatTestWidget() {
           </div>
           {selected?.status === "success" && selected.result ? (
             <dl className={styles.evidenceList}>
-              <div><dt>Mode</dt><dd>Widget configuration preview</dd></div>
-              <div><dt>Provider model</dt><dd title={selected.result.model}>{selected.result.model}</dd></div>
+              <div><dt>Mode</dt><dd>{answerModeLabel(selected.result.answerMode)}</dd></div>
+              <div><dt>Language</dt><dd>{LANGUAGE_LABELS[selected.result.locale]}</dd></div>
+              <div><dt>Provider model</dt><dd title={selected.result.model ?? undefined}>{selected.result.model ?? "Not used"}</dd></div>
               <div><dt>Prompt</dt><dd>{selected.result.promptSource === "custom" ? "Custom widget prompt" : "Default widget prompt"}</dd></div>
               <div><dt>Knowledge</dt><dd className={selected.result.knowledge.status === "unavailable" ? styles.attention : undefined}>{knowledgeLabel(selected.result)}</dd></div>
               <div><dt>Elapsed</dt><dd>{selected.result.elapsedMs} ms</dd></div>
@@ -267,11 +311,11 @@ export function ChatTestWidget() {
             </dl>
           ) : (
             <div className={styles.evidenceEmpty}>
-              <strong>{selected?.status === "pending" ? "Waiting for the provider" : selected?.status === "error" ? "No response for this run" : "No run selected"}</strong>
+              <strong>{selected?.status === "pending" ? "Checking the response" : selected?.status === "error" ? "No response for this run" : "No run selected"}</strong>
               <p>{selected?.status === "error" ? "Retry the question to inspect a response." : "Response details appear after a successful preview."}</p>
             </div>
           )}
-          <div className={styles.boundaryNote}><Icon name="lock" size={16} /><p>Run history stays in this tab. The configured AI provider processes each question under its retention policy. No dashboard customer conversation, lead, or CRM record is created.</p></div>
+          <div className={styles.boundaryNote}><Icon name="lock" size={16} /><p>Run history stays in this tab. Questions with matching workspace knowledge may be sent to the configured AI provider under its retention policy. Knowledge gaps use a local fallback. No customer conversation, lead, or CRM record is created.</p></div>
         </section>
 
         <section className={styles.historyPanel} aria-labelledby="run-history-heading">

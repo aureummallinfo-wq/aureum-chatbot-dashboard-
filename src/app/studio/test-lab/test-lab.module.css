@@ -478,3 +478,50 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+.languageBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem 1rem;
+  padding: .65rem 1.2rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--canvas);
+}
+.languageBar > span {
+  color: var(--ink-soft);
+  font-size: .73rem;
+  font-weight: 700;
+}
+.languageOptions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  padding: .2rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.languageOptions button {
+  min-height: 32px;
+  padding: .32rem .65rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 700;
+}
+.languageOptions button:hover:not(:disabled) { color: var(--ink); background: var(--canvas); }
+.languageOptions .languageActive {
+  color: var(--primary);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--gold-bright);
+}
+.languageOptions button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .languageBar { padding: .65rem 1rem; }
+  .languageOptions { width: 100%; }
+  .languageOptions button { flex: 1; }
+}

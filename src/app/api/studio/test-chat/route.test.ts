@@ -1,15 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSession } from "@/lib/auth/session";
 import { getSqlExecutor } from "@/lib/db/neon";
-import { buildWidgetAnswerContext, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
+import { buildWidgetAnswerContext, widgetAnswerAccepted, widgetKnowledgeFallback, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
 import { POST } from "./route";
 
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/db/neon", () => ({ getSqlExecutor: vi.fn() }));
-vi.mock("@/lib/widget/chat-context", () => ({
-  buildWidgetAnswerContext: vi.fn(),
-  widgetModelFromEnvironment: vi.fn(() => "gpt-4o-mini"),
-}));
+vi.mock("@/lib/widget/chat-context", async () => {
+  const { z } = await import("zod");
+  return {
+    buildWidgetAnswerContext: vi.fn(),
+    widgetAnswerAccepted: vi.fn(() => true),
+    widgetKnowledgeFallback: vi.fn(() => "I do not have a verified answer to that right now."),
+    widgetModelFromEnvironment: vi.fn(() => "gpt-4o-mini"),
+    WidgetLocaleSchema: z.enum(["en", "ur", "ur-Latn"]),
+  };
+});
 
 const origin = "https://dashboard.test";
 const query = vi.fn();
@@ -38,12 +44,15 @@ beforeEach(() => {
   }]);
   vi.mocked(getSqlExecutor).mockReturnValue({ query } as never);
   vi.mocked(widgetModelFromEnvironment).mockReturnValue("gpt-4o-mini");
+  vi.mocked(widgetAnswerAccepted).mockReturnValue(true);
+  vi.mocked(widgetKnowledgeFallback).mockReturnValue("I do not have a verified answer to that right now.");
   vi.mocked(buildWidgetAnswerContext).mockResolvedValue({
     systemPrompt: "Live instructions plus workspace facts",
     promptSource: "custom",
     knowledge: { status: "matched", matchedChunks: 2 },
+    evidenceText: "Aureum is near the Ring Road Interchange.",
   });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({
     choices: [{ message: { content: "Aureum is near the Ring Road Interchange." } }],
   }), { status: 200 })));
 });
@@ -65,6 +74,8 @@ describe("isolated Test Lab widget preview", () => {
       model: "gpt-4o-mini",
       promptSource: "custom",
       knowledge: { status: "matched", matchedChunks: 2 },
+      answerMode: "model",
+      locale: "en",
     });
     expect(body.elapsedMs).toEqual(expect.any(Number));
     expect(query).toHaveBeenCalledTimes(1);
@@ -72,6 +83,7 @@ describe("isolated Test Lab widget preview", () => {
     expect(vi.mocked(buildWidgetAnswerContext)).toHaveBeenCalledWith(
       expect.objectContaining({ id: "ws-1", widget_system_prompt: "Live instructions" }),
       "Where is Aureum?",
+      "en",
     );
     const [, options] = vi.mocked(fetch).mock.calls[0];
     const providerBody = JSON.parse(String(options?.body));
@@ -87,6 +99,7 @@ describe("isolated Test Lab widget preview", () => {
     expect(providerBody.messages).toHaveLength(2);
     expect(JSON.stringify(body)).not.toContain("test-provider-key");
     expect(JSON.stringify(body)).not.toContain("Live instructions plus workspace facts");
+    expect(body).not.toHaveProperty("evidenceText");
   });
 
   it("rejects unauthenticated and cross-origin requests before any provider call", async () => {
@@ -143,4 +156,76 @@ describe("isolated Test Lab widget preview", () => {
     expect(JSON.stringify(errorBody)).not.toContain("SECRET upstream response");
     expect(JSON.stringify(errorBody)).not.toContain("test-provider-key");
   });
+  it("accepts English, Urdu and Roman Urdu as explicit preview languages", async () => {
+    for (const locale of ["ur", "ur-Latn"] as const) {
+      const response = await POST(request("Where is Aureum?", {
+        body: JSON.stringify({ message: "Where is Aureum?", locale }),
+      }));
+      expect(response.status).toBe(200);
+      expect((await response.json()).locale).toBe(locale);
+      expect(buildWidgetAnswerContext).toHaveBeenLastCalledWith(expect.objectContaining({ id: "ws-1" }), "Where is Aureum?", locale);
+    }
+  });
+
+  it("rejects unsupported locale before looking up workspace or calling the provider", async () => {
+    const response = await POST(request("Hello", { body: JSON.stringify({ message: "Hello", locale: "fr" }) }));
+    expect(response.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("returns a localized knowledge gap without provider configuration or a provider request", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "Do not expose", promptSource: "default",
+      knowledge: { status: "none", matchedChunks: 0 }, evidenceText: "",
+    });
+    vi.mocked(widgetKnowledgeFallback).mockReturnValueOnce("Is sawal ka tasdeeq shuda jawab abhi mere paas nahin hai.");
+    const response = await POST(request("Price?", { body: JSON.stringify({ message: "Price?", locale: "ur-Latn" }) }));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      reply: "Is sawal ka tasdeeq shuda jawab abhi mere paas nahin hai.",
+      answerMode: "knowledge_gap", locale: "ur-Latn", model: null,
+      knowledge: { status: "none", matchedChunks: 0 },
+    });
+    expect(widgetKnowledgeFallback).toHaveBeenCalledWith("ur-Latn", "none");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes unavailable knowledge from no match and never calls the provider", async () => {
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "Do not expose", promptSource: "custom",
+      knowledge: { status: "unavailable", matchedChunks: 0 }, evidenceText: "",
+    });
+    vi.mocked(widgetKnowledgeFallback).mockReturnValueOnce("معلومات ابھی دستیاب نہیں۔");
+    const response = await POST(request("قیمت؟", { body: JSON.stringify({ message: "قیمت؟", locale: "ur" }) }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      reply: "معلومات ابھی دستیاب نہیں۔", answerMode: "knowledge_unavailable", locale: "ur", model: null,
+    });
+    expect(widgetKnowledgeFallback).toHaveBeenCalledWith("ur", "unavailable");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("replaces an unaccepted provider answer with the neutral fallback", async () => {
+    vi.mocked(widgetAnswerAccepted).mockReturnValueOnce(false);
+    const response = await POST(request("Where is Aureum?"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      reply: "I do not have a verified answer to that right now.", answerMode: "policy_fallback",
+    });
+    expect(widgetAnswerAccepted).toHaveBeenCalledWith("Aureum is near the Ring Road Interchange.", "Aureum is near the Ring Road Interchange.", "en");
+    expect(widgetKnowledgeFallback).toHaveBeenCalledWith("en", "none");
+  });
+
+  it("bounds provider responses and does not relay oversized upstream output", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("x".repeat(128 * 1024 + 1), { status: 200 }));
+    const response = await POST(request("Where is Aureum?"));
+    expect(response.status).toBe(502);
+    const body = await response.json();
+    expect(body).toMatchObject({ error: { code: "provider_failed" } });
+    expect(JSON.stringify(body)).not.toContain("x".repeat(100));
+  });
+
 });
