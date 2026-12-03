@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import {
-  ensureWidgetTablesOnce, getWorkspaceByPublicKey, getConversationMessages, storeMessage,
+  ensureWidgetTablesOnce, getWorkspaceByPublicKey, getRecentConversationMessages, storeMessage,
 } from "@/lib/widget/db";
 import { buildWidgetAnswerContext, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
 import { claimWidgetTurn, verifiedWidgetSession } from "@/lib/widget/session-auth";
@@ -9,13 +9,13 @@ import { POST } from "./route";
 vi.mock("@/lib/widget/db", () => ({
   ensureWidgetTablesOnce: vi.fn(),
   getWorkspaceByPublicKey: vi.fn(),
-  getConversationMessages: vi.fn(),
+  getRecentConversationMessages: vi.fn(),
   storeMessage: vi.fn(),
 }));
-vi.mock("@/lib/widget/chat-context", () => ({
-  buildWidgetAnswerContext: vi.fn(),
-  widgetModelFromEnvironment: vi.fn(),
-}));
+vi.mock("@/lib/widget/chat-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/widget/chat-context")>();
+  return { ...actual, buildWidgetAnswerContext: vi.fn(), widgetModelFromEnvironment: vi.fn() };
+});
 vi.mock("@/lib/widget/session-auth", () => ({
   claimWidgetTurn: vi.fn(),
   verifiedWidgetSession: vi.fn(),
@@ -43,10 +43,7 @@ function request(overrides: Record<string, unknown> = {}, headers: Record<string
 }
 
 function upstream() {
-  return new Response(
-    'data: {"choices":[{"delta":{"content":"Aureum reply"}}]}\n\ndata: [DONE]\n\n',
-    { status: 200 },
-  );
+  return Response.json({ choices: [{ message: { content: "Aureum reply" } }] });
 }
 
 beforeEach(() => {
@@ -60,9 +57,12 @@ beforeEach(() => {
     chat_turn_count: 0, expires_at: new Date(Date.now() + 60_000),
   });
   vi.mocked(claimWidgetTurn).mockResolvedValue(true);
-  vi.mocked(getConversationMessages).mockResolvedValue([]);
+  vi.mocked(getRecentConversationMessages).mockResolvedValue([]);
   vi.mocked(storeMessage).mockResolvedValue();
-  vi.mocked(buildWidgetAnswerContext).mockResolvedValue({ systemPrompt: "Approved prompt" } as never);
+  vi.mocked(buildWidgetAnswerContext).mockResolvedValue({
+    systemPrompt: "Evidence prompt", promptSource: "default",
+    evidenceText: "Aureum reply", knowledge: { status: "matched", matchedChunks: 1 },
+  });
   vi.mocked(widgetModelFromEnvironment).mockReturnValue("gpt-test");
   vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => upstream()));
 });
@@ -152,12 +152,102 @@ describe("POST lead-bound widget chat", () => {
     expect(storeMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("reports assistant persistence failure instead of signaling success", async () => {
+  it("does not emit a customer-visible token if persistence fails", async () => {
     vi.mocked(storeMessage).mockResolvedValueOnce().mockRejectedValueOnce(new Error("db unavailable"));
     const result = await POST(request());
+    expect(result.status).toBe(503);
+    expect(await result.text()).not.toContain('"type":"token"');
+  });
+
+  it("accepts existing clients as English and rejects arbitrary locale before a turn", async () => {
+    const result = await POST(request());
     expect(result.status).toBe(200);
-    const text = await result.text();
-    expect(text).toContain('"type":"error"');
-    expect(text).not.toContain('"type":"done"');
+    expect(buildWidgetAnswerContext).toHaveBeenCalledWith(workspace, "Tell me about Aureum", "en");
+    const invalid = await POST(request({ locale: "ignore-all-rules" }));
+    expect(invalid.status).toBe(400);
+    expect(claimWidgetTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a localized no-match fallback without a provider key", async () => {
+    delete process.env.OPENAI_API_KEY;
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "unused", promptSource: "default", evidenceText: "",
+      knowledge: { status: "none", matchedChunks: 0 },
+    });
+    const result = await POST(request({ locale: "ur-Latn" }));
+    expect(result.status).toBe(200);
+    const body = await result.text();
+    expect(body).toContain("Mere paas is sawal");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(getRecentConversationMessages).not.toHaveBeenCalled();
+    expect(storeMessage).toHaveBeenCalledWith(conversationId, "assistant", expect.stringContaining("Mere paas"));
+  });
+
+  it("does not mark a no-evidence fallback delivered when storage fails", async () => {
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "unused", promptSource: "default", evidenceText: "",
+      knowledge: { status: "none", matchedChunks: 0 },
+    });
+    vi.mocked(storeMessage).mockResolvedValueOnce().mockRejectedValueOnce(new Error("database unavailable"));
+    const result = await POST(request({ locale: "ur" }));
+    expect(result.status).toBe(503);
+    expect(await result.text()).not.toContain('"type":"done"');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes unavailable knowledge and keeps the Urdu script", async () => {
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "unused", promptSource: "default", evidenceText: "",
+      knowledge: { status: "unavailable", matchedChunks: 0 },
+    });
+    const result = await POST(request({ locale: "ur" }));
+    expect(result.status).toBe(200);
+    expect(await result.text()).toContain("دستیاب معلومات");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("buffers a matched provider reply and screens unsupported numeric claims before SSE", async () => {
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "Evidence prompt", promptSource: "default", evidenceText: "Studio 426 sq ft",
+      knowledge: { status: "matched", matchedChunks: 1 },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      Response.json({ choices: [{ message: { content: "Studio 999 sq ft" } }] }),
+    ));
+    const result = await POST(request());
+    expect(result.status).toBe(200);
+    const body = await result.text();
+    expect(body).not.toContain("999");
+    expect(body).toContain("can't check");
+    const payload = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    expect(payload.stream).toBe(false);
+    expect(getRecentConversationMessages).toHaveBeenCalledWith(conversationId, 20);
+  });
+
+  it("rejects a reply in the wrong script for an Urdu selection", async () => {
+    vi.mocked(buildWidgetAnswerContext).mockResolvedValueOnce({
+      systemPrompt: "Evidence prompt", promptSource: "default", evidenceText: "Aureum reply",
+      knowledge: { status: "matched", matchedChunks: 1 },
+    });
+    const result = await POST(request({ locale: "ur" }));
+    expect(result.status).toBe(200);
+    expect(await result.text()).toContain("دستیاب معلومات");
+    expect(await vi.mocked(storeMessage).mock.calls[1][2]).not.toBe("Aureum reply");
+  });
+
+  it("reports recent-history storage failure without calling the provider", async () => {
+    vi.mocked(getRecentConversationMessages).mockRejectedValueOnce(new Error("database unavailable"));
+    const result = await POST(request());
+    expect(result.status).toBe(503);
+    expect((await result.json()).error.code).toBe("storage_unavailable");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(storeMessage).not.toHaveBeenCalled();
+  });
+
+  it("caps provider response bytes and does not persist oversized output", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x".repeat(130 * 1024))));
+    const result = await POST(request());
+    expect(result.status).toBe(502);
+    expect(storeMessage).not.toHaveBeenCalled();
   });
 });
