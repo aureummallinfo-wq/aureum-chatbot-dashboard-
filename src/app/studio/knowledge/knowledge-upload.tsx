@@ -15,6 +15,10 @@ type Document = {
   created_at: string;
 };
 
+type KnowledgeUploadProps = {
+  initialDocuments?: Document[];
+};
+
 const CATEGORIES = [
   { value: "general", label: "General" },
   { value: "real-estate", label: "Real Estate & Properties" },
@@ -45,14 +49,15 @@ function dateLabel(value: string) {
     : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
 }
 
-export function KnowledgeUpload() {
+export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
   const router = useRouter();
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [documents, setDocuments] = useState<Document[]>(() => initialDocuments ?? []);
+  const [loading, setLoading] = useState(initialDocuments === undefined);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("general");
   const [search, setSearch] = useState("");
@@ -69,28 +74,31 @@ export function KnowledgeUpload() {
         throw new Error(data.error || "Could not load documents.");
       }
       setDocuments(data.documents);
-      setError(null);
+      setLoadError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load documents. Try again.");
+      setLoadError(cause instanceof Error ? cause.message : "Could not load documents. Try again.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    if (initialDocuments !== undefined) return;
     const timeout = window.setTimeout(() => { void fetchDocuments(); }, 0);
     return () => window.clearTimeout(timeout);
-  }, [fetchDocuments]);
+  }, [fetchDocuments, initialDocuments]);
 
   async function uploadFile(file: File) {
     if (uploading) return;
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!allowedExtensions.has(extension)) {
       setError("Use a .md, .txt, .pdf, or .docx file.");
+      setSuccess(null);
       return;
     }
     if (file.size > maxFileSize) {
       setError("File exceeds the 5 MB limit.");
+      setSuccess(null);
       return;
     }
     setUploading(true);
@@ -103,7 +111,7 @@ export function KnowledgeUpload() {
       const response = await fetch("/api/knowledge/upload", { method: "POST", body: formData });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Upload failed.");
-      setSuccess(`“${data.title}” uploaded. ${data.chunkCount} text chunks stored.`);
+      setSuccess(`"${data.title}" uploaded. ${data.chunkCount} text chunks stored.`);
       await fetchDocuments();
       router.refresh();
     } catch (cause) {
@@ -119,7 +127,7 @@ export function KnowledgeUpload() {
   }
 
   async function handleDelete(document: Document) {
-    if (!window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete "${document.title}"? This cannot be undone.`)) return;
     setDeletingId(document.id);
     setError(null);
     setSuccess(null);
@@ -132,7 +140,7 @@ export function KnowledgeUpload() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not delete document.");
       setDocuments((current) => current.filter((item) => item.id !== document.id));
-      setSuccess(`“${document.title}” deleted.`);
+      setSuccess(`"${document.title}" deleted.`);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete document. Try again.");
@@ -163,11 +171,11 @@ export function KnowledgeUpload() {
         }}
       >
         <div>
-          <strong>{uploading ? "Uploading and processing…" : "Drop a file here"}</strong>
-          <p>One file at a time · Markdown, text, PDF, or Word · up to 5 MB</p>
+          <strong>{uploading ? "Uploading and processing." : "Drop a file here"}</strong>
+          <p>One file at a time � Markdown, text, PDF, or Word � up to 5 MB</p>
         </div>
         <button type="button" className="button buttonSecondary" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-          {uploading ? "Working…" : "Choose file"}
+          {uploading ? "Working." : "Choose file"}
         </button>
         <input
           aria-label="Choose a knowledge document"
@@ -192,11 +200,12 @@ export function KnowledgeUpload() {
       </div>
 
       {error && <div className={`${styles.feedback} ${styles.feedbackError}`} role="alert">{error}</div>}
+      {loadError && documents.length > 0 && <div className={`${styles.feedback} ${styles.feedbackError}`} role="alert">{loadError}</div>}
       {success && <div className={`${styles.feedback} ${styles.feedbackSuccess}`} role="status">{success}</div>}
 
       <div className={styles.libraryHeader} id="library">
         <h3>Document library</h3>
-        <span>{loading ? "Loading…" : `${visibleDocuments.length} of ${documents.length}`}</span>
+        <span>{loading ? "Loading." : `${visibleDocuments.length} of ${documents.length}`}</span>
       </div>
       <div className={styles.filters}>
         <div className={`${styles.field} ${styles.search}`}>
@@ -222,12 +231,12 @@ export function KnowledgeUpload() {
       </div>
 
       {loading ? (
-        <div className={styles.emptyState} role="status">Loading documents…</div>
+        <div className={styles.emptyState} role="status">Loading documents.</div>
       ) : documents.length === 0 ? (
         <div className={styles.emptyState}>
-          <strong>{error ? "Could not load documents" : "No documents yet"}</strong>
-          {error ? "Check the connection and try again." : "Upload a source file to make its facts available to the chatbot."}
-          {error && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
+          <strong>{loadError ? "Could not load documents" : "No documents yet"}</strong>
+          {loadError ? "Check the connection and try again." : "Upload a source file to make its facts available to the chatbot."}
+          {loadError && <div><button type="button" className={`button buttonSecondary ${styles.retry}`} onClick={() => void fetchDocuments()}>Retry loading</button></div>}
         </div>
       ) : visibleDocuments.length === 0 ? (
         <div className={styles.emptyState}><strong>No matching documents</strong>Adjust the search or filters to see more results.</div>
@@ -250,7 +259,7 @@ export function KnowledgeUpload() {
                 </div>
               </div>
               <button type="button" className={styles.deleteButton} disabled={deletingId === document.id} onClick={() => void handleDelete(document)} aria-label={`Delete ${document.title}`}>
-                {deletingId === document.id ? "Deleting…" : "Delete"}
+                {deletingId === document.id ? "Deleting." : "Delete"}
               </button>
             </li>
           ))}
