@@ -15,7 +15,7 @@ function errorResponse(status: number, message: string) {
 
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session?.workspaceId) {
+  if (!session?.workspaceId || !session.userId) {
     return errorResponse(401, "Not authenticated or no workspace.");
   }
   if (session.role !== "owner" && session.role !== "admin") {
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     // Chunk and store
     try {
       const chunks = chunkText(textContent);
-      await insertChunks(documentId, session.workspaceId, chunks);
+      await insertChunks(documentId, session.workspaceId, session.userId, chunks);
 
       return NextResponse.json({
         id: documentId,

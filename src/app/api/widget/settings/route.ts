@@ -113,30 +113,61 @@ export async function PUT(request: Request) {
   }
 
   const updates: string[] = [];
+  const changes: string[] = [];
   const values: unknown[] = [];
   if (input.botName !== undefined) {
     values.push(input.botName);
     updates.push("widget_bot_name = $" + values.length);
+    changes.push("widget_bot_name IS DISTINCT FROM $" + values.length);
   }
   if (input.welcomeMessage !== undefined) {
     values.push(input.welcomeMessage);
     updates.push("widget_welcome_message = $" + values.length);
+    changes.push("widget_welcome_message IS DISTINCT FROM $" + values.length);
   }
   if (input.primaryColor !== undefined) {
     values.push(input.primaryColor);
     updates.push("widget_primary_color = $" + values.length);
+    changes.push("widget_primary_color IS DISTINCT FROM $" + values.length);
   }
   if (input.avatarUrl !== undefined) {
     values.push(input.avatarUrl);
     updates.push("widget_avatar_url = $" + values.length);
+    changes.push("widget_avatar_url IS DISTINCT FROM $" + values.length);
   }
 
   try {
     await ensureWidgetTablesOnce();
     values.push(session.workspaceId);
+    const workspaceParam = values.length;
+    values.push(session.userId);
+    const actorParam = values.length;
+    // Only validated field names are included. No setting value enters activity details.
+    values.push(JSON.stringify({ submittedFields: Object.keys(input) }));
+    const detailsParam = values.length;
     const rows = await getSqlExecutor().query(
-      "UPDATE chatbot_workspaces SET " + updates.join(", ") + " WHERE id = $" + values.length +
-        " RETURNING widget_bot_name, widget_welcome_message, widget_primary_color, widget_avatar_url",
+      [
+        "WITH changed AS (",
+        "UPDATE chatbot_workspaces SET " + updates.join(", "),
+        "WHERE id = $" + workspaceParam,
+        "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor WHERE actor.workspace_id = $" + workspaceParam,
+        " AND actor.user_id = $" + actorParam + " AND actor.role IN ('owner', 'admin'))",
+        "AND (" + changes.join(" OR ") + ")",
+        "RETURNING id, widget_bot_name, widget_welcome_message, widget_primary_color, widget_avatar_url",
+        "), logged AS (",
+        "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id, details)",
+        "SELECT $" + workspaceParam + ", $" + actorParam + ", 'widget.settings.updated', 'widget', changed.id,",
+        " $" + detailsParam + "::jsonb FROM changed RETURNING id",
+        ")",
+        "SELECT changed.widget_bot_name, changed.widget_welcome_message,",
+        " changed.widget_primary_color, changed.widget_avatar_url FROM changed JOIN logged ON true",
+        "UNION ALL",
+        "SELECT w.widget_bot_name, w.widget_welcome_message, w.widget_primary_color, w.widget_avatar_url",
+        "FROM chatbot_workspaces w WHERE w.id = $" + workspaceParam,
+        "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor WHERE actor.workspace_id = w.id",
+        " AND actor.user_id = $" + actorParam + " AND actor.role IN ('owner', 'admin'))",
+        "AND NOT EXISTS (SELECT 1 FROM changed)",
+      ].join("\n"),
       values,
     ) as SettingsRow[];
     if (!rows[0]) return json({ error: "Workspace not found." }, 404);

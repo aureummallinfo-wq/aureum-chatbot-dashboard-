@@ -58,7 +58,7 @@ describe("workspace settings queries", () => {
     expect(sql).toContain("viewer.workspace_id = w.id");
     expect(sql).not.toMatch(/SET\s+slug/i);
     expect(args).toEqual(["ws-1", "user-1", "New name"]);
-    query.mockResolvedValueOnce([]);
+    query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     expect(await updateWorkspaceName("ws-1", "revoked", "New name")).toBeNull();
   });
 
@@ -73,17 +73,39 @@ describe("workspace settings queries", () => {
     expect(sql).toContain("viewer.user_id = u.id");
     expect(sql).not.toMatch(/SET\s+(?:email|password_hash)/i);
     expect(args).toEqual(["ws-1", "user-1", "New name"]);
-    query.mockResolvedValueOnce([]);
+    query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     expect(await updateProfileName("ws-1", "revoked", "New name")).toBeNull();
   });
 });
 
 describe("workspace member authorization", () => {
   it("denies a member workspace rename when the database UPDATE returns no authorized row", async () => {
-    query.mockResolvedValueOnce([]);
+    query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     expect(await updateWorkspaceName("ws-1", "member-1", "New name")).toBeNull();
     const [sql, args] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("viewer.role IN ('owner', 'admin')");
     expect(args).toEqual(["ws-1", "member-1", "New name"]);
+  });
+});
+
+describe("idempotent settings saves", () => {
+  it("returns the authorized current workspace name without writing an activity event", async () => {
+    query.mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "ws-1", name: "Aureum", slug: "aureum-1" }]);
+    expect(await updateWorkspaceName("ws-1", "owner-1", "Aureum")).toEqual({
+      id: "ws-1", name: "Aureum", slug: "aureum-1",
+    });
+    expect(query.mock.calls[0][0]).toContain("w.name IS DISTINCT FROM $3");
+    expect(query.mock.calls[0][0]).toContain("FROM changed JOIN logged ON true");
+    expect(query.mock.calls[1][0]).toContain("viewer.role IN ('owner', 'admin')");
+    expect(query.mock.calls[1][0]).not.toContain("INSERT INTO chatbot_workspace_activity");
+  });
+
+  it("returns the authorized current profile name without a second write", async () => {
+    query.mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "user-1", name: "Aly", email: "aly@example.com" }]);
+    expect(await updateProfileName("ws-1", "user-1", "Aly")).toMatchObject({ name: "Aly" });
+    expect(query.mock.calls[0][0]).toContain("u.name IS DISTINCT FROM $3");
+    expect(query.mock.calls[1][0]).toContain("viewer.workspace_id = $1");
   });
 });

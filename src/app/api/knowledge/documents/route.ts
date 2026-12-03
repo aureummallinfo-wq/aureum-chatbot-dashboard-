@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await getSession();
-  if (!session?.workspaceId) {
+  if (!session?.workspaceId || !session.userId) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
 
@@ -18,7 +18,7 @@ export async function GET() {
 
 export async function DELETE(request: Request) {
   const session = await getSession();
-  if (!session?.workspaceId) {
+  if (!session?.workspaceId || !session.userId) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
   if (session.role !== "owner" && session.role !== "admin") {
@@ -40,7 +40,7 @@ export async function DELETE(request: Request) {
   }
 
   await ensureKnowledgeTablesOnce();
-  const deleted = await deleteDocument(body.documentId, session.workspaceId);
+  const deleted = await deleteDocument(body.documentId, session.workspaceId, session.userId);
 
   if (!deleted) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });

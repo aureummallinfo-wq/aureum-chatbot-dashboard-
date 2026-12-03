@@ -59,6 +59,7 @@ export async function insertDocument(
 export async function insertChunks(
   documentId: string,
   workspaceId: string,
+  actorId: string,
   chunks: Array<{ content: string; tokenCount: number }>,
 ): Promise<void> {
   const db = getSqlExecutor();
@@ -69,10 +70,24 @@ export async function insertChunks(
       [documentId, workspaceId, i, chunks[i].content, chunks[i].tokenCount],
     );
   }
-  await db.query(
-    `UPDATE chatbot_knowledge_documents SET chunk_count = $1, status = 'ready', updated_at = now() WHERE id = $2`,
-    [chunks.length, documentId],
+  const ready = await db.query(
+    [
+      "WITH changed AS (",
+      "UPDATE chatbot_knowledge_documents SET chunk_count = $1, status = 'ready', updated_at = now()",
+      "WHERE id = $2 AND workspace_id = $3 AND status = 'processing'",
+      "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor WHERE actor.workspace_id = $3",
+      " AND actor.user_id = $4 AND actor.role IN ('owner', 'admin'))",
+      "RETURNING id, workspace_id",
+      "), logged AS (",
+      "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id)",
+      "SELECT changed.workspace_id, $4, 'knowledge.document.ready', 'knowledge_document', changed.id",
+      "FROM changed RETURNING id",
+      ")",
+      "SELECT changed.id FROM changed JOIN logged ON true",
+    ].join("\n"),
+    [chunks.length, documentId, workspaceId, actorId],
   );
+  if (!ready[0]) throw new Error("Document could not be marked ready.");
 }
 
 export async function markDocumentError(documentId: string): Promise<void> {
@@ -106,11 +121,23 @@ export async function getDocument(documentId: string, workspaceId: string): Prom
   return rows[0] ?? null;
 }
 
-export async function deleteDocument(documentId: string, workspaceId: string): Promise<boolean> {
+export async function deleteDocument(documentId: string, workspaceId: string, actorId: string): Promise<boolean> {
   const db = getSqlExecutor();
   const rows = (await db.query(
-    `DELETE FROM chatbot_knowledge_documents WHERE id = $1 AND workspace_id = $2 RETURNING id`,
-    [documentId, workspaceId],
+    [
+      "WITH changed AS (",
+      "DELETE FROM chatbot_knowledge_documents WHERE id = $1 AND workspace_id = $2",
+      "AND EXISTS (SELECT 1 FROM chatbot_workspace_members actor WHERE actor.workspace_id = $2",
+      " AND actor.user_id = $3 AND actor.role IN ('owner', 'admin'))",
+      "RETURNING id, workspace_id",
+      "), logged AS (",
+      "INSERT INTO chatbot_workspace_activity (workspace_id, actor_user_id, action, resource_type, resource_id)",
+      "SELECT changed.workspace_id, $3, 'knowledge.document.deleted', 'knowledge_document', changed.id",
+      "FROM changed RETURNING id",
+      ")",
+      "SELECT changed.id FROM changed JOIN logged ON true",
+    ].join("\n"),
+    [documentId, workspaceId, actorId],
   )) as Array<{ id: string }>;
   return rows.length > 0;
 }
