@@ -1,5 +1,6 @@
 import { getWorkspaceByPublicKey, ensureWidgetTablesOnce } from "@/lib/widget/db";
 import { corsJsonResponse, corsOptionsResponse } from "@/lib/widget/cors";
+import { CONSENT_VERSION } from "@/lib/platform/contract";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +31,12 @@ export async function GET(request: Request) {
 
     return corsJsonResponse(
       {
-        workspaceId: workspace.id,
         botName: workspace.widget_bot_name,
         welcomeMessage: workspace.widget_welcome_message,
         primaryColor: workspace.widget_primary_color,
         avatarUrl: workspace.widget_avatar_url,
+        consentVersion: CONSENT_VERSION,
+        privacyUrl: configuredPrivacyUrl(),
       },
       {
         headers: {
@@ -47,5 +49,16 @@ export async function GET(request: Request) {
       { error: { code: "internal_error", message: "Failed to load widget configuration." } },
       { status: 500 },
     );
+  }
+}
+
+function configuredPrivacyUrl(environment: NodeJS.ProcessEnv = process.env) {
+  const value = environment.CHATBOT_PRIVACY_URL?.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
   }
 }

@@ -80,10 +80,32 @@ GRANT SELECT, INSERT, UPDATE ON TABLE
   chatbot_workspace_members
 TO :"chatbot_runtime_role";
 
+-- Workspace Team and Access (0009)
+GRANT DELETE ON TABLE chatbot_workspace_members TO :"chatbot_runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE chatbot_workspace_invitations TO :"chatbot_runtime_role";
+
+-- Workspace Activity and Audit (0010). Existing history is immutable.
+REVOKE ALL ON TABLE chatbot_workspace_activity FROM PUBLIC;
+REVOKE ALL ON TABLE chatbot_workspace_activity FROM :"chatbot_runtime_role";
+GRANT SELECT, INSERT ON TABLE chatbot_workspace_activity TO :"chatbot_runtime_role";
+
+-- Workspace API tokens (0011). Raw tokens are never stored. No DELETE privilege.
+REVOKE ALL ON TABLE chatbot_workspace_tokens FROM PUBLIC;
+REVOKE ALL ON TABLE chatbot_workspace_tokens FROM :"chatbot_runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE chatbot_workspace_tokens TO :"chatbot_runtime_role";
+
+-- Channel-agnostic external bindings and webhook deduplication (0014)
+GRANT SELECT, INSERT, UPDATE ON TABLE
+  chatbot_channel_connections,
+  chatbot_channel_conversations,
+  chatbot_channel_messages
+TO :"chatbot_runtime_role";
+
 -- Widget tables (0008)
 GRANT SELECT, INSERT, UPDATE ON TABLE
   chatbot_widget_conversations,
-  chatbot_widget_messages
+  chatbot_widget_messages,
+  chatbot_widget_turn_admissions
 TO :"chatbot_runtime_role";
 
 -- Knowledge tables (0008)

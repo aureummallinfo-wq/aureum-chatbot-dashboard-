@@ -3,7 +3,7 @@ import type { SqlExecutor } from "@/lib/db/neon";
 
 export const CHATBOT_DATABASE_PLATFORM_ID = "aureum-chatbot-central" as const;
 export const CHATBOT_DATABASE_PURPOSE = "chatbot" as const;
-export const CHATBOT_DATABASE_SCHEMA_VERSION = 8 as const;
+export const CHATBOT_DATABASE_SCHEMA_VERSION = 12 as const;
 
 export const DatabaseEnvironmentSchema = z.enum(["development", "staging", "production"]);
 export type DatabaseEnvironment = z.infer<typeof DatabaseEnvironmentSchema>;

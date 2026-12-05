@@ -29,15 +29,18 @@ export async function buildWidgetAnswerContext(
   systemPrompt: string;
   promptSource: "custom" | "default";
   knowledge: WidgetKnowledgeStatus;
+  factIds: string[];
 }> {
   let knowledgeContext = "";
   let knowledge: WidgetKnowledgeStatus = { status: "none", matchedChunks: 0 };
+  let factIds: string[] = [];
 
   try {
     await ensureKnowledgeTablesOnce();
-    const chunks = await searchChunks(workspace.id, message, 5);
+    const chunks = await searchChunks(workspace.id, message, 3);
     if (chunks.length > 0) {
       knowledge = { status: "matched", matchedChunks: chunks.length };
+      factIds = chunks.map((chunk) => `fact.chunk.${chunk.id}`);
       knowledgeContext = "\n\nRelevant knowledge base context:\n" +
         chunks.map((chunk) => `---\n${chunk.content}`).join("\n") + "\n---";
     }
@@ -57,5 +60,7 @@ export async function buildWidgetAnswerContext(
       : basePrompt,
     promptSource,
     knowledge,
+    factIds,
   };
 }
+

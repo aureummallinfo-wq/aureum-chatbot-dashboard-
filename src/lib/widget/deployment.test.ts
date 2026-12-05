@@ -21,3 +21,4 @@ describe("widget installation URL", () => {
       .toBe("https://aureum-chatbot-dashboard.vercel.app");
   });
 });
+

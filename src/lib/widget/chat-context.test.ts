@@ -23,14 +23,15 @@ beforeEach(() => {
 describe("shared widget answer context", () => {
   it("scopes knowledge retrieval and composes the live custom prompt", async () => {
     vi.mocked(searchChunks).mockResolvedValue([
-      { content: "Studio 426 sq ft" },
-      { content: "Starting price subject to confirmation" },
+      { id: "chunk-1", content: "Studio 426 sq ft" },
+      { id: "chunk-2", content: "Starting price subject to confirmation" },
     ] as never);
 
     const context = await buildWidgetAnswerContext(workspace, "Studio details");
-    expect(searchChunks).toHaveBeenCalledWith("workspace-1", "Studio details", 5);
+    expect(searchChunks).toHaveBeenCalledWith("workspace-1", "Studio details", 3);
     expect(context.promptSource).toBe("custom");
     expect(context.knowledge).toEqual({ status: "matched", matchedChunks: 2 });
+    expect(context.factIds).toEqual(["fact.chunk.chunk-1", "fact.chunk.chunk-2"]);
     expect(context.systemPrompt).toContain("Use approved workspace facts.\n\nYour name is Concierge. You work for Aureum.");
     expect(context.systemPrompt).toContain("Relevant knowledge base context:");
     expect(context.systemPrompt).toContain("Studio 426 sq ft");
@@ -41,11 +42,13 @@ describe("shared widget answer context", () => {
     const noMatch = await buildWidgetAnswerContext(defaultWorkspace, "Unknown detail");
     expect(noMatch.promptSource).toBe("default");
     expect(noMatch.knowledge).toEqual({ status: "none", matchedChunks: 0 });
+    expect(noMatch.factIds).toEqual([]);
     expect(noMatch.systemPrompt).toContain("You are Concierge, a helpful customer assistant for Aureum.");
 
     vi.mocked(searchChunks).mockRejectedValueOnce(new Error("private DB connection"));
     const unavailable = await buildWidgetAnswerContext(defaultWorkspace, "Unknown detail");
     expect(unavailable.knowledge).toEqual({ status: "unavailable", matchedChunks: 0 });
+    expect(unavailable.factIds).toEqual([]);
     expect(unavailable.systemPrompt).not.toContain("private DB connection");
   });
 
@@ -54,3 +57,4 @@ describe("shared widget answer context", () => {
     expect(widgetModelFromEnvironment({ NODE_ENV: "test" } as NodeJS.ProcessEnv)).toBe("gpt-4o-mini");
   });
 });
+

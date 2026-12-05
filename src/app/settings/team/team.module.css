@@ -1,0 +1,31 @@
+.memberList { display: flex; flex-direction: column; gap: .5rem; }
+.memberCard { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.memberIdentity { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.memberAvatar { flex: 0 0 40px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .03em; }
+.inviteAvatar { background: var(--line); color: var(--muted); }
+.memberIdentity strong { display: block; color: var(--ink); font-size: .875rem; }
+.memberEmail { display: block; color: var(--muted); font-size: .75rem; }
+.youBadge { display: inline-block; margin-left: .4rem; padding: .1rem .4rem; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: .625rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; vertical-align: middle; }
+.memberActions { display: flex; align-items: center; gap: .5rem; flex: 0 0 auto; }
+.roleSelect { min-height: 36px; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: .8125rem; cursor: pointer; }
+.roleSelect:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.removeBtn { display: inline-flex; align-items: center; gap: .3rem; min-height: 36px; padding: .35rem .65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--danger, #dc2626); font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.removeBtn:hover { background: var(--danger-soft, #fef2f2); border-color: var(--danger, #dc2626); }
+.removeBtn:disabled { opacity: .55; cursor: not-allowed; }
+.inviteForm { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.inviteInput { flex: 1 1 240px; min-height: 44px; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; }
+.inviteInput:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.inviteBtn { min-height: 44px; padding: .55rem 1.1rem; border: none; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-size: .875rem; font-weight: 650; cursor: pointer; }
+.inviteBtn:hover { opacity: .9; }
+.inviteBtn:disabled { opacity: .55; cursor: not-allowed; }
+.inviteResult { margin-top: .5rem; color: var(--muted); font-size: .8125rem; }
+.inviteLinkRow { display: flex; align-items: center; gap: .5rem; margin-top: .65rem; }
+.errorText { color: var(--danger, #dc2626); }
+
+@media (max-width: 640px) {
+  .memberCard { flex-direction: column; align-items: flex-start; }
+  .memberActions { width: 100%; justify-content: flex-end; }
+  .inviteForm { flex-direction: column; }
+  .inviteInput { width: 100%; }
+  .inviteLinkRow { flex-direction: column; align-items: stretch; }
+}

@@ -30,3 +30,4 @@ export async function GET() {
     return json({ error: "Widget embed configuration is temporarily unavailable." }, 503);
   }
 }
+

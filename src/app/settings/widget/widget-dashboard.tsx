@@ -9,6 +9,7 @@ type WidgetSettings = {
   botName: string;
   welcomeMessage: string;
   primaryColor: string;
+  allowedOrigins: string[];
 };
 type WidgetSettingsResponse = WidgetSettings & { canEdit: boolean };
 type EmbedKey = { publicKey: string; scriptUrl: string };
@@ -18,6 +19,16 @@ type Device = "desktop" | "mobile";
 const COLORS = ["#1A1A2E", "#253858", "#42526E", "#886D32", "#C8A951", "#0F766E"];
 const FALLBACK_COLOR = "#1A1A2E";
 const isHex = (value: string) => /^#[0-9a-fA-F]{6}$/.test(value);
+const isWidgetOrigin = (value: string) => {
+  try {
+    const url = new URL(value);
+    const localHttp = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+    return (url.protocol === "https:" || localHttp)
+      && url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+};
 
 function errorMessage(response: Response, body: unknown, fallback: string) {
   if (response.status === 401) return "Your session expired. Sign in again to manage the widget.";
@@ -35,6 +46,8 @@ function isSettings(value: unknown): value is WidgetSettingsResponse {
     && typeof row.welcomeMessage === "string"
     && typeof row.primaryColor === "string"
     && isHex(row.primaryColor)
+    && Array.isArray(row.allowedOrigins)
+    && row.allowedOrigins.every((origin) => typeof origin === "string")
     && typeof row.canEdit === "boolean";
 }
 
@@ -88,7 +101,7 @@ export function WidgetDashboard() {
         if (!response.ok) throw new Error(errorMessage(response, body, "Widget settings could not be loaded."));
         if (!isSettings(body)) throw new Error("Widget settings returned an incomplete response.");
         if (!controller.signal.aborted) {
-          const settings = { botName: body.botName, welcomeMessage: body.welcomeMessage, primaryColor: body.primaryColor };
+          const settings = { botName: body.botName, welcomeMessage: body.welcomeMessage, primaryColor: body.primaryColor, allowedOrigins: body.allowedOrigins };
           setSaved(settings);
           setDraft(settings);
           setCanEdit(body.canEdit);
@@ -145,12 +158,16 @@ export function WidgetDashboard() {
     saved.botName !== draft.botName
     || saved.welcomeMessage !== draft.welcomeMessage
     || saved.primaryColor.toLowerCase() !== draft.primaryColor.toLowerCase()
+    || saved.allowedOrigins.join("\n") !== draft.allowedOrigins.join("\n")
   ));
   const valid = Boolean(draft
     && draft.botName.trim().length > 0
     && draft.botName.trim().length <= 100
     && draft.welcomeMessage.trim().length <= 500
-    && isHex(draft.primaryColor));
+    && isHex(draft.primaryColor)
+    && draft.allowedOrigins.length > 0
+    && draft.allowedOrigins.length <= 20
+    && draft.allowedOrigins.every(isWidgetOrigin));
   const previewColor = draft && isHex(draft.primaryColor) ? draft.primaryColor : saved?.primaryColor ?? FALLBACK_COLOR;
   const foreground = previewTextColor(previewColor);
   const snippet = embed ? '<script src="' + embed.scriptUrl + '"></script>' : "";
@@ -174,6 +191,7 @@ export function WidgetDashboard() {
       botName: draft.botName.trim(),
       welcomeMessage: draft.welcomeMessage.trim(),
       primaryColor: draft.primaryColor.toUpperCase(),
+      allowedOrigins: [...new Set(draft.allowedOrigins.map((origin) => new URL(origin).origin))],
     };
     setSaving(true);
     setSaveError(null);
@@ -221,7 +239,7 @@ export function WidgetDashboard() {
       const contentType = script.headers.get("content-type") ?? "";
       if (!script.ok || !/javascript|ecmascript/i.test(contentType) || !config.ok
         || !configBody || typeof configBody !== "object"
-        || !("workspaceId" in configBody) || typeof configBody.workspaceId !== "string") {
+        || !("botName" in configBody) || typeof configBody.botName !== "string") {
         throw new Error("The script or workspace configuration did not respond correctly.");
       }
       setDelivery("reachable");
@@ -270,6 +288,23 @@ export function WidgetDashboard() {
                   <label htmlFor="widget-welcome">Welcome message</label>
                   <textarea id="widget-welcome" rows={3} maxLength={500} value={draft.welcomeMessage} disabled={!canEdit} onChange={(event) => setDraft({ ...draft, welcomeMessage: event.target.value })} />
                   <small>{draft.welcomeMessage.length}/500 characters</small>
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="widget-origins">Allowed website origins</label>
+                  <textarea
+                    id="widget-origins"
+                    rows={3}
+                    value={draft.allowedOrigins.join("\n")}
+                    disabled={!canEdit}
+                    placeholder="https://www.example.com"
+                    onChange={(event) => setDraft({
+                      ...draft,
+                      allowedOrigins: event.target.value.split(/[,\n]/).map((origin) => origin.trim()).filter(Boolean),
+                    })}
+                    aria-invalid={draft.allowedOrigins.length === 0 || !draft.allowedOrigins.every(isWidgetOrigin)}
+                  />
+                  <small>One HTTPS origin per line. Registration and chat requests are accepted only from these sites.</small>
+                  {(draft.allowedOrigins.length === 0 || !draft.allowedOrigins.every(isWidgetOrigin)) && <small className={styles.invalid}>Add at least one valid HTTPS origin without a path.</small>}
                 </div>
                 <div className={styles.field}>
                   <label htmlFor="widget-color">Theme color</label>
@@ -352,3 +387,4 @@ export function WidgetDashboard() {
     </div>
   );
 }
+

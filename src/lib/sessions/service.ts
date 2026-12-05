@@ -24,6 +24,7 @@ export class SessionNotFoundError extends Error {}
 export class SessionExpiredError extends Error {}
 export class SessionClosedError extends Error {}
 export class TurnInProgressError extends Error {}
+export class TurnIdempotencyConflictError extends Error {}
 
 const LOCAL_UNVERSIONED_AGENT = AgentRuntimePinSchema.parse({
   environment: "staging",
@@ -53,7 +54,13 @@ export function createSessionService(options: {
   const token = options.token ?? (() => randomBytes(32).toString("base64url"));
 
   return {
-    async createConversation(rawRequest: unknown) {
+    async createConversation(rawRequest: unknown, widget?: {
+      workspaceId: string;
+      nonceHash: string;
+      fingerprint: string;
+      phoneHash: string;
+      rateKeyHash: string | null;
+    }) {
       const request = CreateConversationRequestSchema.parse(rawRequest);
       const createdAt = now();
       const expiresAt = new Date(createdAt.getTime() + SESSION_IDLE_TIMEOUT_MINUTES * 60_000);
@@ -76,6 +83,7 @@ export function createSessionService(options: {
           assignmentState: ASSIGNMENT_STATES[0],
           departmentRecommendation: departmentForInterest(request.interest),
           duplicateIdentity: registrationIdentity(request),
+          ...(widget ? { chatbotWorkspaceId: widget.workspaceId, registrationSource: "website_widget" } : {}),
           registration: {
             name: request.name,
             phone: request.phone,
@@ -96,6 +104,7 @@ export function createSessionService(options: {
           outboxId: id(),
           envelope: eventEnvelope,
         },
+        widget,
       });
 
       return {
@@ -103,6 +112,7 @@ export function createSessionService(options: {
         conversation: ConversationSchema.parse(conversation),
         sessionToken,
         crmSync: { eventId, status: "pending" as const },
+        ...(widget ? { widgetConversationId: conversation.widgetConversationId } : {}),
       };
     },
 
@@ -128,6 +138,7 @@ export function createSessionService(options: {
       if (begin.state === "not_found") throw new SessionNotFoundError();
       if (begin.state === "expired") throw new SessionExpiredError();
       if (begin.state === "closed") throw new SessionClosedError();
+      if (begin.state === "conflict") throw new TurnIdempotencyConflictError();
       if (begin.state === "processing" || begin.state === "busy") throw new TurnInProgressError();
 
       if (begin.state === "completed") {
@@ -212,3 +223,4 @@ export function createSessionService(options: {
     },
   };
 }
+

@@ -18,6 +18,10 @@ All channels use one central conversation service, one policy engine, and one CR
 
 Development is tracked in `docs/GOAL_TRACKER.md`. Each goal moves through Planned, In progress, Ready for QA, and Verified only when its acceptance evidence exists.
 
+## Chatbot training and OpenAI activation
+
+Use [`docs/CHATBOT_TRAINING_AND_OPENAI_SETUP.md`](docs/CHATBOT_TRAINING_AND_OPENAI_SETUP.md) as the authoritative runbook for the dedicated Neon database, governed knowledge, OpenAI configuration, Test Lab and runtime verification, CRM handoff, Vercel promotion, and rollback. An OpenAI key enables model inference; it does not train or approve Aureum knowledge by itself.
+
 ## Local commands
 
 ```powershell

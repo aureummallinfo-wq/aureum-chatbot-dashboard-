@@ -22,7 +22,7 @@ function identityRow(overrides: Record<string, unknown> = {}) {
     database_instance_id: "44444444-4444-4444-8444-444444444444",
     database_purpose: "chatbot",
     environment: "staging",
-    schema_version: 8,
+    schema_version: 12,
     database_name: "aureum_chatbot_staging",
     connected_database: "aureum_chatbot_staging",
     connected_role: "chatbot_runtime",
@@ -40,7 +40,7 @@ describe("Goal 10 Chatbot Database identity boundary", () => {
     const query = vi.fn(async () => [identityRow()]);
     const identity = await verifyDatabaseBoundary({ query } satisfies SqlExecutor, environment);
     expect(identity.databasePurpose).toBe("chatbot");
-    expect(identity.schemaVersion).toBe(8);
+    expect(identity.schemaVersion).toBe(12);
     expect(query).toHaveBeenCalledOnce();
   });
 

@@ -22,3 +22,4 @@ export function canonicalWidgetOrigin(environment: NodeJS.ProcessEnv = process.e
 export function widgetScriptUrl(publicKey: string, environment: NodeJS.ProcessEnv = process.env): string {
   return canonicalWidgetOrigin(environment) + "/widget.js?key=" + encodeURIComponent(publicKey);
 }
+

@@ -41,3 +41,4 @@ describe("dashboard proxy public asset boundary", () => {
     expect(response.status).toBe(200);
   });
 });
+

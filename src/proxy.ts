@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const publicPaths = ["/login", "/register", "/api/widget"];
+const publicPaths = ["/login", "/register", "/invite/", "/api/widget"];
 const publicAssets = new Set([
   "/widget.js",
   "/brand/aureum-mark-512.webp",
@@ -38,3 +38,4 @@ export const config = {
     "/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
   ],
 };
+
