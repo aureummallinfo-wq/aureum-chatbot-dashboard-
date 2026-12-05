@@ -56,7 +56,7 @@ export type BeginTurnResult =
       assistantMetadata: unknown;
       agent: AgentRuntimePin;
     }
-  | { state: "expired" | "closed" | "busy" | "not_found"; channel: z.infer<typeof ChannelSchema> | null };
+  | { state: "expired" | "closed" | "busy" | "not_found" | "conflict"; channel: z.infer<typeof ChannelSchema> | null };
 
 export type CompleteTurnResult =
   | {
@@ -79,7 +79,14 @@ export type ConversationStore = {
       outboxId: string;
       envelope: EventEnvelope;
     };
-  }): Promise<Conversation>;
+    widget?: {
+      workspaceId: string;
+      nonceHash: string;
+      fingerprint: string;
+      phoneHash: string;
+      rateKeyHash: string | null;
+    };
+  }): Promise<Conversation & { widgetConversationId?: string }>;
   beginTurn(input: {
     conversationId: string;
     sessionTokenHash: string;
@@ -114,3 +121,5 @@ export type ConversationStore = {
     sessionTokenHash: string;
   }): Promise<AgentRuntimePin | null>;
 };
+
+

@@ -19,11 +19,28 @@ const AvatarUrlSchema = z.union([
     }
   }),
 ]);
+const WidgetOriginSchema = z.string().trim().transform((value, context) => {
+  try {
+    const url = new URL(value);
+    const localHttp = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+    if ((!localHttp && url.protocol !== "https:") || url.pathname !== "/" || url.search || url.hash || url.username || url.password) {
+      context.addIssue({ code: "custom", message: "Enter an HTTPS origin without a path." });
+      return z.NEVER;
+    }
+    return url.origin;
+  } catch {
+    context.addIssue({ code: "custom", message: "Enter a valid website origin." });
+    return z.NEVER;
+  }
+});
+const AllowedOriginsSchema = z.array(WidgetOriginSchema).max(20)
+  .transform((origins) => [...new Set(origins)]);
 const SettingsSchema = z.object({
   botName: z.string().trim().min(1).max(100),
   welcomeMessage: z.string().trim().max(500),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).transform((value) => value.toLowerCase()),
   avatarUrl: AvatarUrlSchema,
+  allowedOrigins: AllowedOriginsSchema,
 }).partial().strict().refine((value) => Object.keys(value).length > 0);
 
 type SettingsRow = {
@@ -31,6 +48,7 @@ type SettingsRow = {
   widget_welcome_message: string;
   widget_primary_color: string;
   widget_avatar_url: string | null;
+  widget_allowed_origins: string[];
 };
 
 function json(body: unknown, status = 200) {
@@ -63,6 +81,7 @@ function publicSettings(row: SettingsRow) {
     welcomeMessage: row.widget_welcome_message,
     primaryColor: row.widget_primary_color,
     avatarUrl: row.widget_avatar_url,
+    allowedOrigins: row.widget_allowed_origins,
   };
 }
 
@@ -75,7 +94,7 @@ export async function GET() {
     if (!role) return json({ error: "Workspace access is required." }, 403);
     await ensureWidgetTablesOnce();
     const rows = await getSqlExecutor().query(
-      "SELECT widget_bot_name, widget_welcome_message, widget_primary_color, widget_avatar_url FROM chatbot_workspaces WHERE id = $1 LIMIT 1",
+      "SELECT widget_bot_name, widget_welcome_message, widget_primary_color, widget_avatar_url, widget_allowed_origins FROM chatbot_workspaces WHERE id = $1 LIMIT 1",
       [session.workspaceId],
     ) as SettingsRow[];
     if (!rows[0]) return json({ error: "Workspace not found." }, 404);
@@ -130,13 +149,17 @@ export async function PUT(request: Request) {
     values.push(input.avatarUrl);
     updates.push("widget_avatar_url = $" + values.length);
   }
+  if (input.allowedOrigins !== undefined) {
+    values.push(input.allowedOrigins);
+    updates.push("widget_allowed_origins = $" + values.length + "::text[]");
+  }
 
   try {
     await ensureWidgetTablesOnce();
     values.push(session.workspaceId);
     const rows = await getSqlExecutor().query(
       "UPDATE chatbot_workspaces SET " + updates.join(", ") + " WHERE id = $" + values.length +
-        " RETURNING widget_bot_name, widget_welcome_message, widget_primary_color, widget_avatar_url",
+        " RETURNING widget_bot_name, widget_welcome_message, widget_primary_color, widget_avatar_url, widget_allowed_origins",
       values,
     ) as SettingsRow[];
     if (!rows[0]) return json({ error: "Workspace not found." }, 404);
@@ -146,3 +169,5 @@ export async function PUT(request: Request) {
     return json({ error: "Widget settings could not be saved." }, 503);
   }
 }
+
+

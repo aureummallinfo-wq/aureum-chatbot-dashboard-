@@ -50,6 +50,36 @@ These migrations belong to the dedicated chatbot database referenced by `CHATBOT
 - SHA-256: `81FB2CBA9B640420E31CF02A4B9C2258F3AEE4C15A9E6B71341E1655C454E666`
 - Scope: authentication tables (chatbot_workspaces, chatbot_users, chatbot_workspace_members), widget configuration columns and conversation/message tables, knowledge base documents and chunks, and schema version 8.
 
+## Migration 0009
+
+- File: `0009-workspace-team-invitations.sql`
+- SHA-256: `F03B24C1A5CF529986363529CA9682E55A9F43D919772AB4A7344731A12F442F`
+- Scope: workspace invitation lifecycle, pending-invitation uniqueness, and schema version 9.
+
+## Migration 0010
+
+- File: `0010-workspace-activity.sql`
+- SHA-256: `F104601DEE2FE3D9457D3CF61D3DF3B45B7721D32CB29B1044C4952327471547`
+- Scope: bounded append-only workspace activity, validation triggers, timeline indexes, and schema version 10.
+
+## Migration 0011
+
+- File: `0011-workspace-api-tokens.sql`
+- SHA-256: `F1F952E74B66F0D936CB49CC7A782BB75B636EB415F250C1672AE0150ABAECDB`
+- Scope: workspace API token hashes, token epochs, activity event extensions, and schema version 11.
+
+## Migration 0012
+
+- File: `0012-widget-lead-handoff.sql`
+- SHA-256: `68883FDD2D839C7BA7609193D8CDDDA8330F06BD8AC71ECBF5FDD5D44BCE662E`
+- Scope: allowed widget origins, canonical lead-bound conversations, replay-safe turn admission, rate-limit indexes, and schema version 12.
+
+## Migration 0013
+
+- File: `0013-create-runtime-role.sql`
+- SHA-256: `81521DD4CB5D04899085420A7F30AACFB693808FF0935E8DE93D120BD3E44A23`
+- Scope: idempotent `chatbot_runtime` login role with database connectivity, application DML, required stored-procedure execution, and no application-schema DDL.
+
 ## Staging application
 
 Run from an authorized environment with `psql` installed:
@@ -63,6 +93,11 @@ psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0005-ai-
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0006-agent-registry-and-versions.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0007-conversation-flow-builder.sql
 psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0008-auth-widget-knowledge.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0009-workspace-team-invitations.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0010-workspace-activity.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0011-workspace-api-tokens.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0012-widget-lead-handoff.sql
+psql $env:CHATBOT_MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f docs/sql/0013-create-runtime-role.sql
 ```
 
 Before applying it:
@@ -72,4 +107,5 @@ Before applying it:
 3. Recalculate SHA-256 and compare it with the value above.
 4. Apply in staging before production.
 
-After applying all migrations, configure the identity row, apply the runtime-role template, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, and Flow Builder tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass on staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.
+After applying all migrations, configure the identity row, set the `chatbot_runtime` password in Neon, remove the migration-owner credential, and run `npm run db:verify` with the runtime credential. Verify that the operations, Studio, Agent Registry, Flow Builder, widget admission, and knowledge tables exist in addition to the conversation and CRM-outbox schema. Do not mark Goal 05 verified until the concurrent duplicate-turn test passes against staging Postgres. Do not mark Goal 06 verified until concurrent claims, stale recovery, duplicate delivery, and dead-event reconciliation pass against staging. Do not mark Goal 09 Ready for QA until the monitor schedule, retention pruning, incident transitions, and drill pass against staging. Do not mark Goal 10 Ready for QA until the central server and separate database identity pass on staging and an isolated restore drill is recorded. Do not mark Goal 11 Ready for QA until named identity, two-person approval, secret isolation, and immutable audit behavior pass against staging. Do not mark Goal 13 Ready for QA until an approved staging agent is deployed, pinned into a conversation, compared, rolled back, and forward-recovered with named evidence. Do not mark Goal 14 Ready for QA until a compiled staging flow is approved, published, executed, and rejection cases are captured with named evidence.
+

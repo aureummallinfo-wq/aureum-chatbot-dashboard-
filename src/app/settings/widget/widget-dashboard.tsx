@@ -9,6 +9,7 @@ type WidgetSettings = {
   botName: string;
   welcomeMessage: string;
   primaryColor: string;
+  allowedOrigins: string[];
 };
 type WidgetSettingsResponse = WidgetSettings & { canEdit: boolean };
 type EmbedKey = { publicKey: string; scriptUrl: string };
@@ -18,6 +19,16 @@ type Device = "desktop" | "mobile";
 const COLORS = ["#1A1A2E", "#253858", "#42526E", "#886D32", "#C8A951", "#0F766E"];
 const FALLBACK_COLOR = "#1A1A2E";
 const isHex = (value: string) => /^#[0-9a-fA-F]{6}$/.test(value);
+const isWidgetOrigin = (value: string) => {
+  try {
+    const url = new URL(value);
+    const localHttp = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+    return (url.protocol === "https:" || localHttp)
+      && url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+};
 
 function errorMessage(response: Response, body: unknown, fallback: string) {
   if (response.status === 401) return "Your session expired. Sign in again to manage the widget.";
@@ -35,6 +46,8 @@ function isSettings(value: unknown): value is WidgetSettingsResponse {
     && typeof row.welcomeMessage === "string"
     && typeof row.primaryColor === "string"
     && isHex(row.primaryColor)
+    && Array.isArray(row.allowedOrigins)
+    && row.allowedOrigins.every((origin) => typeof origin === "string")
     && typeof row.canEdit === "boolean";
 }
 
@@ -88,7 +101,7 @@ export function WidgetDashboard() {
         if (!response.ok) throw new Error(errorMessage(response, body, "Widget settings could not be loaded."));
         if (!isSettings(body)) throw new Error("Widget settings returned an incomplete response.");
         if (!controller.signal.aborted) {
-          const settings = { botName: body.botName, welcomeMessage: body.welcomeMessage, primaryColor: body.primaryColor };
+          const settings = { botName: body.botName, welcomeMessage: body.welcomeMessage, primaryColor: body.primaryColor, allowedOrigins: body.allowedOrigins };
           setSaved(settings);
           setDraft(settings);
           setCanEdit(body.canEdit);
@@ -145,12 +158,16 @@ export function WidgetDashboard() {
     saved.botName !== draft.botName
     || saved.welcomeMessage !== draft.welcomeMessage
     || saved.primaryColor.toLowerCase() !== draft.primaryColor.toLowerCase()
+    || saved.allowedOrigins.join("\n") !== draft.allowedOrigins.join("\n")
   ));
   const valid = Boolean(draft
     && draft.botName.trim().length > 0
     && draft.botName.trim().length <= 100
     && draft.welcomeMessage.trim().length <= 500
-    && isHex(draft.primaryColor));
+    && isHex(draft.primaryColor)
+    && draft.allowedOrigins.length > 0
+    && draft.allowedOrigins.length <= 20
+    && draft.allowedOrigins.every(isWidgetOrigin));
   const previewColor = draft && isHex(draft.primaryColor) ? draft.primaryColor : saved?.primaryColor ?? FALLBACK_COLOR;
   const foreground = previewTextColor(previewColor);
   const snippet = embed ? '<script src="' + embed.scriptUrl + '"></script>' : "";
@@ -174,6 +191,7 @@ export function WidgetDashboard() {
       botName: draft.botName.trim(),
       welcomeMessage: draft.welcomeMessage.trim(),
       primaryColor: draft.primaryColor.toUpperCase(),
+      allowedOrigins: [...new Set(draft.allowedOrigins.map((origin) => new URL(origin).origin))],
     };
     setSaving(true);
     setSaveError(null);
@@ -221,7 +239,7 @@ export function WidgetDashboard() {
       const contentType = script.headers.get("content-type") ?? "";
       if (!script.ok || !/javascript|ecmascript/i.test(contentType) || !config.ok
         || !configBody || typeof configBody !== "object"
-        || !("workspaceId" in configBody) || typeof configBody.workspaceId !== "string") {
+        || !("botName" in configBody) || typeof configBody.botName !== "string") {
         throw new Error("The script or workspace configuration did not respond correctly.");
       }
       setDelivery("reachable");
@@ -255,8 +273,8 @@ export function WidgetDashboard() {
 
       <div className={styles.mainGrid}>
         <section className={styles.panel} aria-labelledby="appearance-heading">
-          <div className={styles.panelHeading}><div><span className={styles.eyebrow}>01 · Appearance</span><h2 id="appearance-heading">Widget settings</h2></div><span className={styles.panelMeta}>Website channel</span></div>
-          {settingsLoading ? <div className={styles.panelState} role="status">Loading widget settings…</div> : settingsError ? (
+          <div className={styles.panelHeading}><div><span className={styles.eyebrow}>01 � Appearance</span><h2 id="appearance-heading">Widget settings</h2></div><span className={styles.panelMeta}>Website channel</span></div>
+          {settingsLoading ? <div className={styles.panelState} role="status">Loading widget settings.</div> : settingsError ? (
             <div className={styles.panelState} role="alert"><strong>Settings unavailable</strong><span>{settingsError}</span><button type="button" onClick={reloadSettings}>Retry</button></div>
           ) : draft && (
             <>
@@ -270,6 +288,23 @@ export function WidgetDashboard() {
                   <label htmlFor="widget-welcome">Welcome message</label>
                   <textarea id="widget-welcome" rows={3} maxLength={500} value={draft.welcomeMessage} disabled={!canEdit} onChange={(event) => setDraft({ ...draft, welcomeMessage: event.target.value })} />
                   <small>{draft.welcomeMessage.length}/500 characters</small>
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="widget-origins">Allowed website origins</label>
+                  <textarea
+                    id="widget-origins"
+                    rows={3}
+                    value={draft.allowedOrigins.join("\n")}
+                    disabled={!canEdit}
+                    placeholder="https://www.example.com"
+                    onChange={(event) => setDraft({
+                      ...draft,
+                      allowedOrigins: event.target.value.split(/[,\n]/).map((origin) => origin.trim()).filter(Boolean),
+                    })}
+                    aria-invalid={draft.allowedOrigins.length === 0 || !draft.allowedOrigins.every(isWidgetOrigin)}
+                  />
+                  <small>One HTTPS origin per line. Registration and chat requests are accepted only from these sites.</small>
+                  {(draft.allowedOrigins.length === 0 || !draft.allowedOrigins.every(isWidgetOrigin)) && <small className={styles.invalid}>Add at least one valid HTTPS origin without a path.</small>}
                 </div>
                 <div className={styles.field}>
                   <label htmlFor="widget-color">Theme color</label>
@@ -288,7 +323,7 @@ export function WidgetDashboard() {
                 <span>{!canEdit ? "Workspace administrators can edit widget appearance." : dirty ? "Draft changes have not been published." : "Current saved appearance."}</span>
                 {canEdit && <div>
                   <button type="button" className="button buttonSecondary" disabled={!dirty || saving} onClick={() => { setDraft(saved); setSaveError(null); }}>Reset</button>
-                  <button type="button" className="button buttonPrimary" disabled={!dirty || !valid || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save changes"}</button>
+                  <button type="button" className="button buttonPrimary" disabled={!dirty || !valid || saving} onClick={() => void save()}>{saving ? "Saving." : "Save changes"}</button>
                 </div>}
               </div>
             </>
@@ -296,12 +331,12 @@ export function WidgetDashboard() {
         </section>
 
         <section className={styles.panel} aria-labelledby="preview-heading">
-          <div className={styles.panelHeading}><div><span className={styles.eyebrow}>02 · Preview</span><h2 id="preview-heading">Draft appearance</h2></div></div>
+          <div className={styles.panelHeading}><div><span className={styles.eyebrow}>02 � Preview</span><h2 id="preview-heading">Draft appearance</h2></div></div>
           <div className={styles.previewToolbar}>
             <div className={styles.deviceSwitch} role="group" aria-label="Preview device">
               {(["desktop", "mobile"] as const).map((option) => <button key={option} type="button" className={device === option ? styles.deviceActive : undefined} aria-pressed={device === option} onClick={() => setDevice(option)}>{option === "desktop" ? "Desktop" : "Mobile"}</button>)}
             </div>
-            <span>Visual preview · No messages sent</span>
+            <span>Visual preview � No messages sent</span>
           </div>
           <div className={styles.previewStage}>
             <div className={device === "mobile" ? styles.mobileFrame : styles.desktopFrame}>
@@ -311,13 +346,13 @@ export function WidgetDashboard() {
                 <div className={styles.chatHeader} style={{ backgroundColor: previewColor, color: foreground }}>
                   <span className={styles.chatAvatar}>{(draft?.botName || "A").charAt(0).toUpperCase()}</span>
                   <div><strong>{draft?.botName || "Aureum Assistant"}</strong><small>Website assistant</small></div>
-                  <span className={styles.previewClose} aria-hidden="true">×</span>
+                  <span className={styles.previewClose} aria-hidden="true">x</span>
                 </div>
                 <div className={styles.chatBody}>
                   <span className={styles.previewCaption}>Welcome message</span>
                   <p>{draft?.welcomeMessage || "Your welcome message appears here."}</p>
                 </div>
-                <div className={styles.chatComposer}><span>Preview only</span><span aria-hidden="true">➤</span></div>
+                <div className={styles.chatComposer}><span>Preview only</span><span aria-hidden="true">?</span></div>
               </div>
             </div>
           </div>
@@ -326,8 +361,8 @@ export function WidgetDashboard() {
       </div>
 
       <section className={styles.panel} aria-labelledby="install-heading">
-        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>03 · Installation</span><h2 id="install-heading">Website embed</h2></div><span className={styles.panelMeta}>Public identifier</span></div>
-        {embedLoading ? <div className={styles.panelState} role="status">Loading embed code…</div> : embedError ? (
+        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>03 � Installation</span><h2 id="install-heading">Website embed</h2></div><span className={styles.panelMeta}>Public identifier</span></div>
+        {embedLoading ? <div className={styles.panelState} role="status">Loading embed code.</div> : embedError ? (
           <div className={styles.panelState} role="alert"><strong>Embed unavailable</strong><span>{embedError}</span><button type="button" onClick={reloadEmbed}>Retry</button></div>
         ) : embed && (
           <div className={styles.installGrid}>
@@ -341,7 +376,7 @@ export function WidgetDashboard() {
               <h3>Check this deployment</h3>
               <strong className={styles.installUnknown}>Website installation: not verified</strong>
               <p>Confirm the widget script and workspace configuration respond here. This does not check whether the script is installed on your website.</p>
-              <button type="button" className="button buttonSecondary" disabled={delivery === "checking"} onClick={() => void checkDelivery()}>{delivery === "checking" ? "Checking…" : "Check delivery"}</button>
+              <button type="button" className="button buttonSecondary" disabled={delivery === "checking"} onClick={() => void checkDelivery()}>{delivery === "checking" ? "Checking." : "Check delivery"}</button>
               {deliveryMessage && <div className={delivery === "reachable" ? styles.deliverySuccess : styles.error} role="status">{deliveryMessage}</div>}
             </div>
           </div>
@@ -352,3 +387,5 @@ export function WidgetDashboard() {
     </div>
   );
 }
+
+

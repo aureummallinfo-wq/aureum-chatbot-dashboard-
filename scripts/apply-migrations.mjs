@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const databaseUrl = process.env.CHATBOT_DATABASE_URL?.trim();
+const databaseUrl = process.env.CHATBOT_MIGRATION_DATABASE_URL?.trim();
 if (!databaseUrl) {
-  console.error("CHATBOT_DATABASE_URL is not set");
+  console.error("CHATBOT_MIGRATION_DATABASE_URL is not set");
   process.exit(1);
 }
 
@@ -87,6 +87,11 @@ const migrations = [
   "0006-agent-registry-and-versions.sql",
   "0007-conversation-flow-builder.sql",
   "0008-auth-widget-knowledge.sql",
+  "0009-workspace-team-invitations.sql",
+  "0010-workspace-activity.sql",
+  "0011-workspace-api-tokens.sql",
+  "0012-widget-lead-handoff.sql",
+  "0013-create-runtime-role.sql",
 ];
 
 const sqlDir = resolve(__dirname, "..", "docs", "sql");
@@ -108,3 +113,4 @@ for (const file of migrations) {
 }
 
 console.log("\nAll migrations applied successfully.");
+

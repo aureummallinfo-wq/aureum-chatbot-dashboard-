@@ -15,7 +15,7 @@ This checklist is a blocking release gate. Do not promote the deployment if any 
 - Use separate values of at least 32 characters for internal API, operations, cron, and CRM signing secrets.
 - Keep `CHATBOT_SAFE_MODE=true` and `CHATBOT_ACTIVE_CHANNELS=website`.
 - Set `CHATBOT_ALLOWED_ORIGINS` to exact HTTPS website origins only.
-- Apply database migrations 0001-0005 to the dedicated Chatbot Database with the migration owner and verify their documented checksums.
+- Apply every migration listed in `docs/sql/README.md` to the dedicated Chatbot Database in numeric order (currently 0001-0013) with the migration owner and verify the documented checksums.
 - Configure the database identity, apply the runtime-role grants, remove the migration-owner credential, and run `npm run db:verify` with the runtime credential.
 - Confirm the central server environment contains no `CRM_DATABASE_URL` and the CRM remains reachable only through the signed HTTPS receiver.
 - Ensure the CRM receiver validates the HMAC over the raw body and treats duplicate idempotency keys as success.
@@ -42,7 +42,7 @@ Before enabling interactive Studio controls, verify hosted identity-provider ses
 
 ## 4. Browser accessibility and security
 
-- Test desktop at 1440 × 900 and mobile at 390 × 844.
+- Test desktop at 1440 x 900 and mobile at 390 x 844.
 - Complete keyboard-only navigation; confirm the skip link, visible focus, and logical focus order.
 - Run axe or an equivalent WCAG 2.2 AA scanner with zero critical or serious findings.
 - Run Lighthouse accessibility with a minimum score of 95.
@@ -66,3 +66,4 @@ Before enabling interactive Studio controls, verify hosted identity-provider ses
 - Promote the exact tested staged production deployment without rebuilding it.
 - After promotion, rerun public health, security headers, release readiness, platform topology, CRM reconciliation, operational status, and the active-incident read.
 - If any post-promotion check fails, execute `ROLLBACK.md` immediately.
+

@@ -19,6 +19,7 @@ import {
   SessionExpiredError,
   SessionNotFoundError,
   TurnInProgressError,
+  TurnIdempotencyConflictError,
   createSessionService,
 } from "@/lib/sessions/service";
 
@@ -71,6 +72,7 @@ async function conversationTurnPost(request: Request, context: RouteContext, obs
     if (error instanceof SessionExpiredError) return response(request, 410, { error: { code: "session_expired", message: "This conversation session has expired." } });
     if (error instanceof SessionClosedError) return response(request, 409, { error: { code: "session_closed", message: "This conversation session is closed." } });
     if (error instanceof TurnInProgressError) return response(request, 409, { error: { code: "turn_in_progress", message: "This message is already being processed." } }, { "Retry-After": "2" });
+    if (error instanceof TurnIdempotencyConflictError) return response(request, 409, { error: { code: "idempotency_conflict", message: "This turn ID was already used for another message." } });
     if (error instanceof ReliabilityOverloadError) return response(request, 503, { error: { code: "conversation_overloaded", message: "Conversation capacity is temporarily full. Please retry shortly." } }, { "Retry-After": "2" });
     console.error("conversation_turn_failed", { error: error instanceof Error ? error.name : "unknown" });
     return response(request, 503, { error: { code: "conversation_unavailable", message: "The conversation could not be processed." } });
@@ -159,3 +161,4 @@ export function OPTIONS(request: Request) {
     return response(request, 400, { error: { code: "invalid_preflight", message: "The preflight request is invalid." } });
   }
 }
+

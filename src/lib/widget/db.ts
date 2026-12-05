@@ -26,6 +26,19 @@ export type WidgetWorkspaceConfig = {
   avatar_url: string | null;
 };
 
+export type WidgetWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  public_key: string;
+  widget_bot_name: string;
+  widget_welcome_message: string;
+  widget_primary_color: string;
+  widget_avatar_url: string | null;
+  widget_system_prompt: string;
+  widget_allowed_origins: string[];
+};
+
 let tablesReady: Promise<void> | null = null;
 
 export function ensureWidgetTablesOnce(): Promise<void> {
@@ -49,20 +62,10 @@ export async function getWorkspaceByPublicKey(publicKey: string) {
     `SELECT id, name, slug, public_key,
             widget_bot_name, widget_welcome_message,
             widget_primary_color, widget_avatar_url,
-            widget_system_prompt
+            widget_system_prompt, widget_allowed_origins
      FROM chatbot_workspaces WHERE public_key = $1 LIMIT 1`,
     [publicKey],
-  )) as Array<{
-    id: string;
-    name: string;
-    slug: string;
-    public_key: string;
-    widget_bot_name: string;
-    widget_welcome_message: string;
-    widget_primary_color: string;
-    widget_avatar_url: string | null;
-    widget_system_prompt: string;
-  }>;
+  )) as WidgetWorkspace[];
   return rows[0] ?? null;
 }
 
@@ -125,3 +128,4 @@ export async function storeMessage(conversationId: string, role: "user" | "assis
     [conversationId],
   );
 }
+

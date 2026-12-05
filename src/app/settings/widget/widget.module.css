@@ -103,3 +103,5 @@
 .swatches button:disabled, .colorInputs input[type="color"]:disabled { cursor: not-allowed; opacity: .55; }
 
 .installUnknown { display: inline-flex; margin-top: .5rem; padding: .3rem .5rem; border-radius: 6px; background: var(--amber-soft); color: var(--amber); font-size: .6875rem; }
+
+

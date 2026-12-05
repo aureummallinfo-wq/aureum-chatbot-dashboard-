@@ -15,7 +15,7 @@ const identity = {
   database_instance_id: "44444444-4444-4444-8444-444444444444",
   database_purpose: "chatbot",
   environment: "staging",
-    schema_version: 8,
+    schema_version: 12,
   database_name: "aureum_chatbot_staging",
   connected_database: "aureum_chatbot_staging",
   connected_role: "chatbot_runtime",
@@ -42,3 +42,4 @@ describe("boundary-verified SQL executor", () => {
     expect(query).toHaveBeenCalledOnce();
   });
 });
+

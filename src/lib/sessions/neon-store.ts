@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AgentRuntimePinSchema } from "@/lib/agents/contracts";
 import { getSqlExecutor, type SqlExecutor } from "@/lib/db/neon";
+import { WidgetRegistrationRateLimitError } from "@/lib/widget/lead-registration";
 import {
   ConversationSchema,
   TranscriptMessageSchema,
@@ -105,6 +106,58 @@ function messageFromRow(row: unknown) {
 export function createPostgresConversationStore(sql: SqlExecutor): ConversationStore {
   return {
     async createConversation(input) {
+      if (input.widget) {
+        const rows = await sql.query(
+          `WITH admission AS (
+             SELECT 1 FROM chatbot_workspaces WHERE id = $18::uuid
+               AND (SELECT count(*) FROM chatbot_widget_conversations
+                    WHERE workspace_id = $18::uuid AND created_at > now() - interval '1 hour') < 120
+               AND (SELECT count(*) FROM chatbot_widget_conversations
+                    WHERE workspace_id = $18::uuid AND registration_phone_hash = $21
+                      AND created_at > now() - interval '1 hour') < 3
+               AND ($22::text IS NULL OR
+                    (SELECT count(*) FROM chatbot_widget_conversations
+                     WHERE workspace_id = $18::uuid AND registration_rate_hash = $22
+                       AND created_at > now() - interval '1 hour') < 12)
+           ), created_conversation AS (
+             INSERT INTO chatbot_conversations
+               (id, channel, session_token_hash, status, next_sequence, created_at, last_activity_at, expires_at,
+                agent_id, agent_slug, agent_version_id, agent_version, agent_snapshot_checksum,
+                agent_environment, agent_deployment_generation)
+             SELECT $1::uuid, $2, $3, 'active', 1, $4::timestamptz, $4::timestamptz, $5::timestamptz,
+                    $11::uuid, $12, $13::uuid, $14, $15, $16, $17
+             FROM admission RETURNING *
+           ), created_outbox AS (
+             INSERT INTO chatbot_crm_outbox
+               (id, event_id, aggregate_type, aggregate_id, event_type, idempotency_key, payload,
+                status, attempts, next_attempt_at, created_at, updated_at)
+             SELECT $6::uuid, $7::uuid, 'conversation', id, $8, $9, $10::jsonb,
+                    'pending', 0, $4::timestamptz, $4::timestamptz, $4::timestamptz
+             FROM created_conversation RETURNING id
+           ), created_widget AS (
+             INSERT INTO chatbot_widget_conversations
+               (workspace_id, visitor_id, canonical_conversation_id, registration_nonce_hash,
+                registration_fingerprint, registration_phone_hash, registration_rate_hash)
+             SELECT $18::uuid, $19, conversation.id, $19, $20, $21, $22
+             FROM created_conversation conversation CROSS JOIN created_outbox
+             RETURNING id
+           )
+           SELECT conversation.*, widget.id AS widget_conversation_id
+           FROM created_conversation conversation CROSS JOIN created_widget widget`,
+          [
+            input.id, input.channel, input.sessionTokenHash, input.now.toISOString(), input.expiresAt.toISOString(),
+            input.registrationEvent.outboxId, input.registrationEvent.envelope.eventId,
+            input.registrationEvent.envelope.eventType, input.registrationEvent.envelope.idempotencyKey,
+            JSON.stringify(input.registrationEvent.envelope),
+            input.agent.agentId, input.agent.agentSlug, input.agent.versionId, input.agent.version,
+            input.agent.checksum, input.agent.environment, input.agent.generation,
+            input.widget.workspaceId, input.widget.nonceHash, input.widget.fingerprint,
+            input.widget.phoneHash, input.widget.rateKeyHash,
+          ],
+        );
+        if (!rows[0]) throw new WidgetRegistrationRateLimitError();
+        return { ...conversationFromRow(rows[0]), widgetConversationId: String((rows[0] as { widget_conversation_id: string }).widget_conversation_id) };
+      }
       const rows = await sql.query(
         `WITH created_conversation AS (
            INSERT INTO chatbot_conversations
@@ -165,6 +218,20 @@ export function createPostgresConversationStore(sql: SqlExecutor): ConversationS
         ],
       );
       const row = BeginTurnRowSchema.parse(rows[0]);
+      const protectedStates = new Set(["claimed", "processing", "completed"]);
+      if (protectedStates.has(row.turn_state)) {
+        const messageRows = await sql.query(
+          `SELECT message.content
+           FROM chatbot_turns turn_state
+           JOIN chatbot_messages message ON message.id = turn_state.user_message_id
+           WHERE turn_state.turn_id = $1::uuid AND turn_state.conversation_id = $2::uuid
+           LIMIT 1`,
+          [input.turnId, input.conversationId],
+        ) as Array<{ content: string }>;
+        if (messageRows[0]?.content !== input.content) {
+          return { state: "conflict", channel: row.channel };
+        }
+      }
       const agentRows = row.turn_state === "not_found" ? [] : await sql.query(
         `SELECT channel, agent_id, agent_slug, agent_version_id, agent_version,
                 agent_snapshot_checksum, agent_environment, agent_deployment_generation
@@ -222,7 +289,8 @@ export function createPostgresConversationStore(sql: SqlExecutor): ConversationS
       const authRows = await sql.query(
         `SELECT 1 AS authorized
          FROM chatbot_conversations
-         WHERE id = $1::uuid AND session_token_hash = $2`,
+         WHERE id = $1::uuid AND session_token_hash = $2
+           AND status = 'active' AND expires_at > clock_timestamp()`,
         [input.conversationId, input.sessionTokenHash],
       );
       if (!authRows.length) return null;
@@ -258,7 +326,8 @@ export function createPostgresConversationStore(sql: SqlExecutor): ConversationS
       const rows = await sql.query(
         `SELECT channel, agent_id, agent_slug, agent_version_id, agent_version,
                 agent_snapshot_checksum, agent_environment, agent_deployment_generation
-         FROM chatbot_conversations WHERE id = $1::uuid AND session_token_hash = $2`,
+         FROM chatbot_conversations WHERE id = $1::uuid AND session_token_hash = $2
+           AND status = 'active' AND expires_at > clock_timestamp()`,
         [input.conversationId, input.sessionTokenHash],
       );
       return rows[0] ? agentPinFromRow(rows[0]) : null;
@@ -273,3 +342,5 @@ export function getConversationStore(environment: NodeJS.ProcessEnv = process.en
   store = createPostgresConversationStore(getSqlExecutor(environment));
   return store;
 }
+
+

@@ -1,125 +1,175 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import {
-  ensureWidgetTablesOnce, getWorkspaceByPublicKey, getConversation, getConversationMessages,
-  createConversation, storeMessage,
-} from "@/lib/widget/db";
-import { buildWidgetAnswerContext, widgetModelFromEnvironment } from "@/lib/widget/chat-context";
+import { runConversationTurn } from "@/lib/reliability/runtime";
+import { getConversationStore } from "@/lib/sessions/neon-store";
+import { createSessionService } from "@/lib/sessions/service";
+import { getWorkspaceByPublicKey } from "@/lib/widget/db";
+import { claimWidgetTurn, verifiedWidgetSession } from "@/lib/widget/session-auth";
+import { createWidgetAnswerService } from "@/lib/widget/widget-answer-service";
 import { POST } from "./route";
 
 vi.mock("@/lib/widget/db", () => ({
   ensureWidgetTablesOnce: vi.fn(),
   getWorkspaceByPublicKey: vi.fn(),
-  getConversation: vi.fn(),
-  getConversationMessages: vi.fn(),
-  createConversation: vi.fn(),
-  storeMessage: vi.fn(),
 }));
-vi.mock("@/lib/widget/chat-context", () => ({
-  buildWidgetAnswerContext: vi.fn(),
-  widgetModelFromEnvironment: vi.fn(),
+vi.mock("@/lib/widget/session-auth", () => ({
+  claimWidgetTurn: vi.fn(),
+  verifiedWidgetSession: vi.fn(),
+  widgetBearer: (request: Request) => {
+    const value = request.headers.get("authorization") ?? "";
+    return /^Bearer [A-Za-z0-9_-]{43}$/.test(value) ? value.slice(7) : null;
+  },
+  widgetTurnFingerprint: () => "fp_test",
+  WIDGET_TURN_LIMIT: 40,
+}));
+vi.mock("@/lib/sessions/neon-store", () => ({
+  getConversationStore: vi.fn(),
+}));
+vi.mock("@/lib/widget/widget-answer-service", () => ({
+  createWidgetAnswerService: vi.fn(),
+}));
+vi.mock("@/lib/sessions/service", () => ({
+  createSessionService: vi.fn(),
+  SessionClosedError: class extends Error {},
+  SessionExpiredError: class extends Error {},
+  SessionNotFoundError: class extends Error {},
+  TurnIdempotencyConflictError: class extends Error {},
+  TurnInProgressError: class extends Error {},
+}));
+vi.mock("@/lib/reliability/runtime", () => ({
+  runConversationTurn: vi.fn(),
+}));
+vi.mock("@/lib/knowledge/db", () => ({
+  ensureKnowledgeTablesOnce: vi.fn(),
+  searchChunks: vi.fn(() => []),
 }));
 
 const key = "pk_" + "a".repeat(32);
+const token = "z".repeat(43);
 const conversationId = "11111111-1111-4111-8111-111111111111";
-const workspace = { id: "ws-1", widget_bot_name: "Aureum" };
-const originalKey = process.env.OPENAI_API_KEY;
+const turnId = "22222222-2222-4222-8222-222222222222";
+const workspace = {
+  id: "ws-1",
+  name: "Aureum Mall's Workspace",
+  widget_bot_name: "Aureum",
+  widget_system_prompt: "Test prompt",
+  widget_allowed_origins: ["https://aureummall.info"],
+};
+const originalOrigins = process.env.CHATBOT_ALLOWED_ORIGINS;
+const conversationStore = { name: "test-conversation-store" };
+const answerService = vi.fn();
+const processTurn = vi.fn();
 
 function request(overrides: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
   return new Request("https://dashboard.example/api/widget/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", Origin: "https://aureummall.info", Authorization: "Bearer " + token, ...headers },
     body: JSON.stringify({
-      message: "Tell me about Aureum", conversationId: null, workspaceKey: key, visitorId: "v_visitor1",
-      ...overrides,
+      message: "Tell me about Aureum", conversationId, turnId, workspaceKey: key, ...overrides,
     }),
   });
 }
 
-function upstream() {
-  return new Response(
-    'data: {"choices":[{"delta":{"content":"Aureum reply"}}]}\n\ndata: [DONE]\n\n',
-    { status: 200 },
-  );
-}
-
 beforeEach(() => {
   vi.resetAllMocks();
-  process.env.OPENAI_API_KEY = "provider-secret";
-  vi.mocked(ensureWidgetTablesOnce).mockResolvedValue();
+  process.env.CHATBOT_ALLOWED_ORIGINS = "https://aureummall.info";
   vi.mocked(getWorkspaceByPublicKey).mockResolvedValue(workspace as never);
-  vi.mocked(getConversation).mockResolvedValue({
-    id: conversationId, workspace_id: "ws-1", visitor_id: "v_visitor1",
-  } as never);
-  vi.mocked(getConversationMessages).mockResolvedValue([]);
-  vi.mocked(createConversation).mockResolvedValue(conversationId);
-  vi.mocked(storeMessage).mockResolvedValue();
-  vi.mocked(buildWidgetAnswerContext).mockResolvedValue({ systemPrompt: "Approved prompt" } as never);
-  vi.mocked(widgetModelFromEnvironment).mockReturnValue("gpt-test");
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => upstream()));
+  vi.mocked(verifiedWidgetSession).mockResolvedValue({
+    id: conversationId, workspace_id: "ws-1", canonical_conversation_id: "canonical",
+    chat_turn_count: 0, expires_at: new Date(Date.now() + 60_000),
+  });
+  vi.mocked(claimWidgetTurn).mockResolvedValue("claimed");
+  vi.mocked(getConversationStore).mockReturnValue(conversationStore as never);
+  vi.mocked(createWidgetAnswerService).mockReturnValue(answerService as never);
+  vi.mocked(createSessionService).mockReturnValue({ processTurn } as never);
+  vi.mocked(runConversationTurn).mockImplementation((task) => task());
+  processTurn.mockResolvedValue({
+    turnId,
+    answer: { reply: { message: "A grounded workspace answer." } },
+    replayed: false,
+  });
 });
 
 afterEach(() => {
-  if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
-  else process.env.OPENAI_API_KEY = originalKey;
-  vi.unstubAllGlobals();
+  if (originalOrigins === undefined) delete process.env.CHATBOT_ALLOWED_ORIGINS;
+  else process.env.CHATBOT_ALLOWED_ORIGINS = originalOrigins;
 });
 
-describe("POST public widget chat", () => {
-  it("rejects unsupported content types and oversized requests before database access", async () => {
-    const invalid = await POST(request({}, { "Content-Type": "text/plain" }));
-    expect(invalid.status).toBe(415);
-    const oversized = await POST(request({ message: "x".repeat(4100) }));
-    expect(oversized.status).toBe(413);
-    expect(getWorkspaceByPublicKey).not.toHaveBeenCalled();
-  });
+describe("POST widget chat", () => {
+  it("processes an admitted turn through the session service and widget answer service", async () => {
+    const result = await POST(request());
+    const body = await result.json();
 
-  it("does not let a visitor resume another visitor's conversation", async () => {
-    const result = await POST(request({ conversationId, visitorId: "v_other" }));
-    expect(result.status).toBe(404);
-    expect(await result.json()).toEqual({
-      error: { code: "conversation_not_found", message: "Conversation not found." },
+    expect(result.status).toBe(200);
+    expect(claimWidgetTurn).toHaveBeenCalledWith({
+      workspaceId: workspace.id,
+      conversationId,
+      sessionToken: token,
+      turnId,
+      requestFingerprint: "fp_test",
     });
-    expect(getConversation).toHaveBeenCalledWith(conversationId, "ws-1");
-    expect(getConversationMessages).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(createWidgetAnswerService).toHaveBeenCalledWith({
+      id: workspace.id,
+      name: workspace.name,
+      widget_bot_name: workspace.widget_bot_name,
+      widget_system_prompt: workspace.widget_system_prompt,
+    });
+    expect(createSessionService).toHaveBeenCalledWith({
+      store: conversationStore,
+      answer: answerService,
+    });
+    expect(processTurn).toHaveBeenCalledWith({
+      conversationId: "canonical",
+      sessionToken: token,
+      request: {
+        turnId,
+        message: "Tell me about Aureum",
+        offerHumanFollowUp: true,
+      },
+    });
+    expect(body).toMatchObject({
+      conversationId,
+      turnId,
+      message: "A grounded workspace answer.",
+      replayed: false,
+      remainingTurns: 39,
+    });
   });
 
-  it("does not create a conversation when provider configuration is missing", async () => {
-    delete process.env.OPENAI_API_KEY;
-    const result = await POST(request());
-    expect(result.status).toBe(503);
-    expect(createConversation).not.toHaveBeenCalled();
-    expect(storeMessage).not.toHaveBeenCalled();
+  it("rejects missing session token", async () => {
+    const missing = await POST(request({}, { Authorization: "" }));
+    expect(missing.status).toBe(401);
+    expect(claimWidgetTurn).not.toHaveBeenCalled();
   });
 
-  it("does not create a conversation when the provider rejects a request", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("upstream error", { status: 502 })));
+  it("rejects unverified session", async () => {
+    vi.mocked(verifiedWidgetSession).mockResolvedValueOnce(null);
     const result = await POST(request());
-    expect(result.status).toBe(502);
-    expect(createConversation).not.toHaveBeenCalled();
+    expect(result.status).toBe(401);
   });
 
-  it("persists the visitor turn before streaming and the assistant turn before done", async () => {
-    const result = await POST(request());
-    expect(result.status).toBe(200);
-    expect(storeMessage).toHaveBeenCalledWith(conversationId, "user", "Tell me about Aureum");
-    const text = await result.text();
-    expect(text).toContain('"type":"meta"');
-    expect(text).toContain('"type":"token","token":"Aureum reply"');
-    expect(text).toContain('"type":"done"');
-    expect(storeMessage).toHaveBeenCalledWith(conversationId, "assistant", "Aureum reply");
-    expect(createConversation).toHaveBeenCalledWith("ws-1", "v_visitor1");
-    expect(storeMessage).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(storeMessage).mock.invocationCallOrder[0])
-      .toBeLessThan(vi.mocked(storeMessage).mock.invocationCallOrder[1]);
+  it("enforces origin", async () => {
+    expect((await POST(request({}, { Origin: "https://evil.example" }))).status).toBe(403);
   });
 
-  it("reports assistant persistence failure in the stream instead of signaling success", async () => {
-    vi.mocked(storeMessage).mockResolvedValueOnce().mockRejectedValueOnce(new Error("db unavailable"));
+  it("rejects cooldown admission", async () => {
+    vi.mocked(claimWidgetTurn).mockResolvedValueOnce("cooldown");
     const result = await POST(request());
-    expect(result.status).toBe(200);
-    const text = await result.text();
-    expect(text).toContain('"type":"error"');
-    expect(text).not.toContain('"type":"done"');
+    expect(result.status).toBe(429);
+    expect((await result.json()).error.code).toBe("cooldown");
+    expect(result.headers.get("Retry-After")).toBe("3");
+  });
+
+  it("rejects turn limit", async () => {
+    vi.mocked(claimWidgetTurn).mockResolvedValueOnce("limit");
+    const result = await POST(request());
+    expect(result.status).toBe(429);
+    expect((await result.json()).error.code).toBe("turn_limit");
+  });
+
+  it("rejects idempotency conflict", async () => {
+    vi.mocked(claimWidgetTurn).mockResolvedValueOnce("conflict");
+    const result = await POST(request());
+    expect(result.status).toBe(409);
   });
 });
+
