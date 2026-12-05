@@ -42,6 +42,7 @@ beforeEach(() => {
     systemPrompt: "Live instructions plus workspace facts",
     promptSource: "custom",
     knowledge: { status: "matched", matchedChunks: 2 },
+    factIds: [],
   });
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
     choices: [{ message: { content: "Aureum is near the Ring Road Interchange." } }],
