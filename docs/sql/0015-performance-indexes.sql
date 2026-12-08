@@ -19,7 +19,7 @@ CREATE INDEX IF NOT EXISTS idx_workspace_members_user
   ON chatbot_workspace_members (user_id, workspace_id);
 
 CREATE INDEX IF NOT EXISTS idx_workspace_activity_workspace
-  ON chatbot_workspace_activity (workspace_id, created_at DESC);
+  ON chatbot_workspace_activity (workspace_id, occurred_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_document
   ON chatbot_knowledge_chunks (document_id);

@@ -92,6 +92,9 @@ const migrations = [
   "0011-workspace-api-tokens.sql",
   "0012-widget-lead-handoff.sql",
   "0013-create-runtime-role.sql",
+  "0014-channel-conversations.sql",
+  "0015-performance-indexes.sql",
+  "0016-workspace-settings.sql",
 ];
 
 const sqlDir = resolve(__dirname, "..", "docs", "sql");
