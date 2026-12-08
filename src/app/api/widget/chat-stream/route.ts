@@ -13,6 +13,8 @@ import { getWorkspaceByPublicKey, type WidgetWorkspace } from "@/lib/widget/db";
 import { assertWidgetLeadOrigin, assertWidgetWorkspaceOrigin, widgetLeadHeaders, widgetLeadJson, widgetLeadOptions } from "@/lib/widget/lead-cors";
 import { claimWidgetTurn, verifiedWidgetSession, widgetBearer, widgetTurnFingerprint, WIDGET_TURN_LIMIT } from "@/lib/widget/session-auth";
 import { HttpRequestGuardError, readJsonRequest } from "@/lib/http/request-guard";
+import { rateLimitByIp } from "@/lib/http/rate-limit";
+import { sanitizeChatMessage } from "@/lib/http/sanitize";
 import { streamWidgetResponse } from "@/lib/widget/streaming";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +61,12 @@ export async function POST(request: Request) {
     if (cause instanceof HttpRequestGuardError) return errorJson(request, cause.status, cause.code, cause.message);
     return errorJson(request, 400, "invalid_request", "The chat request is invalid.");
   }
+
+  input.message = sanitizeChatMessage(input.message);
+  if (!input.message) return errorJson(request, 400, "invalid_request", "Message cannot be empty.");
+
+  const rl = rateLimitByIp(request, "widget_stream", 30);
+  if (!rl.allowed) return errorJson(request, 429, "rate_limited", "Too many requests.", rl.retryAfter);
 
   try {
     const workspace = await getWorkspaceByPublicKey(input.workspaceKey);

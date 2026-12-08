@@ -5,6 +5,7 @@ import { getSqlExecutor } from "@/lib/db/neon";
 import { hashPassword } from "@/lib/auth/password";
 import { createSession, getSession } from "@/lib/auth/session";
 import { findUserByEmail } from "@/lib/auth/db";
+import { rateLimitByIp } from "@/lib/http/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,11 @@ type Invitation = {
 };
 
 export async function POST(request: Request) {
+  const rl = rateLimitByIp(request, "invite_accept", 10);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429, headers: { "Retry-After": String(rl.retryAfter) } });
+  }
+
   let body: z.infer<typeof AcceptSchema>;
   try {
     body = AcceptSchema.parse(await request.json());
