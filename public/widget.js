@@ -393,7 +393,10 @@
 
     var assistantDiv = document.createElement("div");
     assistantDiv.className = "aw-msg aw-msg-assistant aw-msg-streaming";
-    assistantDiv.textContent = "";
+    var typingEl = document.createElement("span");
+    typingEl.className = "aw-typing";
+    typingEl.innerHTML = '<span></span><span></span><span></span>';
+    assistantDiv.appendChild(typingEl);
     messagesEl.appendChild(assistantDiv);
     messagesEl.scrollTop = messagesEl.scrollHeight;
 
@@ -485,6 +488,7 @@
               try {
                 var data = JSON.parse(line.slice(6));
                 if (data.type === "token") {
+                  if (typingEl.parentNode) typingEl.remove();
                   assistantDiv.textContent += data.token;
                   messagesEl.scrollTop = messagesEl.scrollHeight;
                 } else if (data.type === "error") {
@@ -595,8 +599,11 @@
       ".aw-msg-streaming { min-height:20px; }",
       ".aw-new-chat { display:block; min-height:44px; margin-top:10px; padding:8px 12px; border:1px solid var(--aw-primary); border-radius:8px; background:#fff; color:var(--aw-primary); font:inherit; font-weight:700; cursor:pointer; }",
       ".aw-new-chat:focus-visible { outline:3px solid var(--aw-gold); outline-offset:3px; }",
-      ".aw-msg-streaming:empty::after { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--aw-gold); animation:aw-dots 1s infinite; }",
-      "@keyframes aw-dots { 0%,100% { opacity:.3; } 50% { opacity:1; } }",
+      ".aw-typing { display:inline-flex; align-items:center; gap:4px; height:20px; }",
+      ".aw-typing span { width:7px; height:7px; border-radius:50%; background:var(--aw-gold); animation:aw-bounce 1.4s ease-in-out infinite; }",
+      ".aw-typing span:nth-child(2) { animation-delay:0.2s; }",
+      ".aw-typing span:nth-child(3) { animation-delay:0.4s; }",
+      "@keyframes aw-bounce { 0%,60%,100% { transform:translateY(0); opacity:.4; } 30% { transform:translateY(-5px); opacity:1; } }",
       ".aw-input-area { display:flex; align-items:flex-end; gap:8px; padding:12px; border-top:1px solid var(--aw-border); background:#fff; flex-shrink:0; }",
       ".aw-input { flex:1; min-width:0; min-height:44px; max-height:100px; border:1px solid var(--aw-border); border-radius:10px; padding:11px 12px; font:inherit; resize:none; outline:none; color:var(--aw-text); background:#fff; }",
       ".aw-input:focus { border-color:var(--aw-gold); box-shadow:0 0 0 3px rgba(200,169,81,.2); }",

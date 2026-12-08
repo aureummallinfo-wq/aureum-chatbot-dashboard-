@@ -4,10 +4,11 @@ import { getWorkspace } from "@/lib/auth/workspace";
 import { Icon } from "./dashboard-primitives";
 import { LogoutButton } from "./logout-button";
 import { ErrorBoundary } from "./error-boundary";
+import { NotificationBell } from "./notification-bell";
 export { Icon, PageEyebrow, SectionHeading } from "./dashboard-primitives";
 export type { IconName } from "./dashboard-primitives";
 
-type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "team";
+type NavigationKey = "overview" | "conversations" | "studio" | "knowledge" | "testlab" | "analytics" | "apikeys" | "widget" | "team" | "workspace";
 
 const primaryNavigation = [
   { key: "overview", label: "Overview", href: "/", icon: "overview" },
@@ -22,6 +23,7 @@ const lifecycleNavigation = [
   { key: "apikeys", label: "API Keys", icon: "key", href: "/settings/api-keys" },
   { key: "widget", label: "Widget", icon: "globe", href: "/settings/widget" },
   { key: "team", label: "Team", icon: "users", href: "/settings/team" },
+  { key: "workspace", label: "Workspace", icon: "settings", href: "/settings/workspace" },
 ] as const;
 
 const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
@@ -34,6 +36,7 @@ const pageLabels: Record<NavigationKey, { section: string; page: string }> = {
   apikeys: { section: "Settings", page: "API Keys" },
   widget: { section: "Deploy", page: "Chat Widget" },
   team: { section: "Settings", page: "Team" },
+  workspace: { section: "Settings", page: "Workspace" },
 };
 
 function NavigationGroups({ active }: { active: NavigationKey }) {
@@ -148,6 +151,7 @@ export async function DashboardShell({ active, children }: { active: NavigationK
           </details>
           <div className="breadcrumbs" aria-label="Breadcrumb"><span>{page.section}</span><span aria-hidden="true">/</span><strong>{page.page}</strong></div>
           <div className="topbarUtilities">
+            <NotificationBell />
             <span className="environmentPill"><span aria-hidden="true" />{currentEnvironment}</span>
             <div className="profileBadge" aria-label={`${workspace.name} ${roleLabel(role)}`}><span>{initials}</span><div><strong>{workspace.name}</strong><small>{roleLabel(role)}</small></div></div>
           </div>

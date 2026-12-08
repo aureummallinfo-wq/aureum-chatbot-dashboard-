@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { ToastProvider } from "@/components/toast";
+import { CommandPalette } from "@/components/command-palette";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,9 +18,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <a className="skipLink" href="#main-content">Skip to main content</a>
-        {children}
+        <ToastProvider>
+          <CommandPalette />
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );
 }
+
 

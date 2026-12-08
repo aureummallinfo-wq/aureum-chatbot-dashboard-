@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { Icon, SectionHeading } from "@/components/dashboard-primitives";
 import { DashboardSkeleton } from "@/components/skeleton";
+import { Sparkline } from "@/components/sparkline";
 
 type AnalyticsData = {
   conversations: { total: number; last_7d: number; last_30d: number; active: number };
   messages: { total: number; user_messages: number; assistant_messages: number };
   knowledge: { documents: number; chunks: number };
   recentActivity: { action: string; count: number }[];
+  dailyTrend: number[];
   avgTurnsPerConversation: number;
 };
 
@@ -77,13 +79,19 @@ export function AnalyticsDashboard() {
     <>
       <section className="metricGrid" aria-label="Analytics metrics">
         <article className="metricCard">
-          <span className="metricIcon metricIcon-gold"><Icon name="conversation" /></span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <span className="metricIcon metricIcon-gold"><Icon name="conversation" /></span>
+            {data.dailyTrend.length > 1 && <Sparkline data={data.dailyTrend} color="var(--gold-bright)" />}
+          </div>
           <strong className="metricValue">{data.conversations.total}</strong>
           <h2>Total conversations</h2>
           <p>{data.conversations.active} active now</p>
         </article>
         <article className="metricCard">
-          <span className="metricIcon metricIcon-emerald"><Icon name="analytics" /></span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <span className="metricIcon metricIcon-emerald"><Icon name="analytics" /></span>
+            {data.dailyTrend.length > 1 && <Sparkline data={data.dailyTrend} color="var(--green)" />}
+          </div>
           <strong className="metricValue">{data.conversations.last_7d}</strong>
           <h2>Last 7 days</h2>
           <p>{data.conversations.last_30d} in last 30 days</p>
