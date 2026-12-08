@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import {
   SignupFormSchema,
   LoginFormSchema,
@@ -17,11 +18,21 @@ import {
   setUserWorkspace,
   getUserWorkspaceId,
 } from "@/lib/auth/db";
+import { rateLimit } from "@/lib/http/rate-limit";
+
+async function clientIp() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+}
 
 export async function signup(
   state: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const ip = await clientIp();
+  const { allowed } = rateLimit(`signup:${ip}`, 5);
+  if (!allowed) return { message: "Too many attempts. Please try again later." };
+
   const validatedFields = SignupFormSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -54,6 +65,10 @@ export async function login(
   state: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const ip = await clientIp();
+  const { allowed } = rateLimit(`login:${ip}`, 10);
+  if (!allowed) return { message: "Too many attempts. Please try again later." };
+
   const validatedFields = LoginFormSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -90,3 +105,4 @@ export async function logout() {
   await deleteSession();
   redirect("/login");
 }
+

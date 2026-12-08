@@ -58,33 +58,40 @@ export async function streamWidgetResponse(
   }
 
   const model = widgetModelFromEnvironment();
-  let response: Response;
-  try {
-    response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 400,
-        temperature: 0.3,
-        stream: true,
-        messages: [
-          { role: "system", content: context.systemPrompt },
-          { role: "user", content: request.message },
-        ],
-      }),
-    });
-  } catch {
-    const fallback = fallbackWidgetAnswer(request.message, createdAt, request.channel);
-    callbacks.onToken(fallback.reply.message);
-    callbacks.onDone(fallback);
-    return fallback;
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 400,
+          temperature: 0.3,
+          stream: true,
+          messages: [
+            { role: "system", content: context.systemPrompt },
+            { role: "user", content: request.message },
+          ],
+        }),
+      });
+      if (response.ok && response.body) break;
+      if (response.status < 500) break;
+    } catch {
+      if (attempt === 1) {
+        const fallback = fallbackWidgetAnswer(request.message, createdAt, request.channel);
+        callbacks.onToken(fallback.reply.message);
+        callbacks.onDone(fallback);
+        return fallback;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
   }
 
-  if (!response.ok || !response.body) {
+  if (!response?.ok || !response.body) {
     const fallback = fallbackWidgetAnswer(request.message, createdAt, request.channel);
     callbacks.onToken(fallback.reply.message);
     callbacks.onDone(fallback);
