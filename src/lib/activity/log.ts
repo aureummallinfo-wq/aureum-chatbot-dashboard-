@@ -15,7 +15,9 @@ type ActivityAction =
   | "knowledge.document.deleted"
   | "api_key.created"
   | "api_key.rotated"
-  | "api_key.revoked";
+  | "api_key.revoked"
+  | "workspace.settings.updated"
+  | "workspace.logo.updated";
 
 type ResourceType =
   | "invitation"

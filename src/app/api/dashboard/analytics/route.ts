@@ -15,7 +15,7 @@ export async function GET(_request?: Request) {
   )) as { role: string }[];
   if (!memberCheck.length) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const [conversations, messages, knowledge, activity] = await Promise.all([
+  const [conversations, messages, knowledge, activity, dailyTrend] = await Promise.all([
     db.query(
       `SELECT
          COUNT(*)::int AS total,
@@ -61,6 +61,19 @@ export async function GET(_request?: Request) {
        LIMIT 10`,
       [session.workspaceId],
     ) as Promise<{ action: string; count: number }[]>,
+    db.query(
+      `SELECT d::date AS day, COUNT(c.id)::int AS count
+       FROM generate_series(now() - interval '6 days', now(), interval '1 day') AS d
+       LEFT JOIN chatbot_conversations c
+         ON c.created_at >= d::date AND c.created_at < d::date + interval '1 day'
+         AND c.id IN (
+           SELECT canonical_conversation_id FROM chatbot_widget_conversations WHERE workspace_id = $1
+           UNION
+           SELECT canonical_conversation_id FROM chatbot_channel_conversations WHERE workspace_id = $1
+         )
+       GROUP BY d::date ORDER BY d::date`,
+      [session.workspaceId],
+    ) as Promise<{ day: string; count: number }[]>,
   ]);
 
   const conversationStats = conversations[0] ?? { total: 0, last_7d: 0, last_30d: 0, active: 0 };
@@ -72,6 +85,7 @@ export async function GET(_request?: Request) {
     messages: messageStats,
     knowledge: knowledgeStats,
     recentActivity: activity,
+    dailyTrend: dailyTrend.map((d) => d.count),
     avgTurnsPerConversation: conversationStats.total > 0
       ? Math.round(messageStats.user_messages / conversationStats.total * 10) / 10
       : 0,
