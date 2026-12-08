@@ -163,3 +163,4 @@ export async function POST(request: Request) {
   await createSession(rows[0].user_id, rows[0].role, rows[0].workspace_id);
   return NextResponse.json({ accepted: true, workspaceName: invitation.workspace_name, isNewUser: true });
 }
+

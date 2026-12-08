@@ -111,7 +111,7 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
       const response = await fetch("/api/knowledge/upload", { method: "POST", body: formData });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Upload failed.");
-      setSuccess(`“${data.title}” uploaded. ${data.chunkCount} text chunks stored.`);
+      setSuccess(`"${data.title}" uploaded. ${data.chunkCount} text chunks stored.`);
       await fetchDocuments();
       router.refresh();
     } catch (cause) {
@@ -127,7 +127,7 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
   }
 
   async function handleDelete(document: Document) {
-    if (!window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete "${document.title}"? This cannot be undone.`)) return;
     setDeletingId(document.id);
     setError(null);
     setSuccess(null);
@@ -140,7 +140,7 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not delete document.");
       setDocuments((current) => current.filter((item) => item.id !== document.id));
-      setSuccess(`“${document.title}” deleted.`);
+      setSuccess(`"${document.title}" deleted.`);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete document. Try again.");
@@ -171,11 +171,11 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
         }}
       >
         <div>
-          <strong>{uploading ? "Uploading and processing…" : "Drop a file here"}</strong>
-          <p>One file at a time · Markdown, text, PDF, or Word · up to 5 MB</p>
+          <strong>{uploading ? "Uploading and processing." : "Drop a file here"}</strong>
+          <p>One file at a time � Markdown, text, PDF, or Word � up to 5 MB</p>
         </div>
         <button type="button" className="button buttonSecondary" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-          {uploading ? "Working…" : "Choose file"}
+          {uploading ? "Working." : "Choose file"}
         </button>
         <input
           aria-label="Choose a knowledge document"
@@ -205,7 +205,7 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
 
       <div className={styles.libraryHeader} id="library">
         <h3>Document library</h3>
-        <span>{loading ? "Loading…" : `${visibleDocuments.length} of ${documents.length}`}</span>
+        <span>{loading ? "Loading." : `${visibleDocuments.length} of ${documents.length}`}</span>
       </div>
       <div className={styles.filters}>
         <div className={`${styles.field} ${styles.search}`}>
@@ -231,7 +231,7 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
       </div>
 
       {loading ? (
-        <div className={styles.emptyState} role="status">Loading documents…</div>
+        <div className={styles.emptyState} role="status">Loading documents.</div>
       ) : documents.length === 0 ? (
         <div className={styles.emptyState}>
           <strong>{loadError ? "Could not load documents" : "No documents yet"}</strong>
@@ -259,7 +259,7 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
                 </div>
               </div>
               <button type="button" className={styles.deleteButton} disabled={deletingId === document.id} onClick={() => void handleDelete(document)} aria-label={`Delete ${document.title}`}>
-                {deletingId === document.id ? "Deleting…" : "Delete"}
+                {deletingId === document.id ? "Deleting." : "Delete"}
               </button>
             </li>
           ))}
@@ -268,3 +268,4 @@ export function KnowledgeUpload({ initialDocuments }: KnowledgeUploadProps) {
     </div>
   );
 }
+

@@ -40,3 +40,4 @@ describe("canonical widget registration bridge", () => {
   });
 });
 
+

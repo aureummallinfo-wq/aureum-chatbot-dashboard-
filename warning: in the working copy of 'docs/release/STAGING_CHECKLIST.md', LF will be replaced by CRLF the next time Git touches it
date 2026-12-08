@@ -1,0 +1,5 @@
+Get-Content: 
+Line |
+  15 |  Get-Content -Raw -Encoding UTF8 -LiteralPath 'warning: in the working .
+     |              ~~~~
+     | A parameter cannot be found that matches parameter name 'Raw'.

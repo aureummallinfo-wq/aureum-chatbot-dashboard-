@@ -159,3 +159,4 @@ describe("Goal 08/09 release readiness", () => {
     expect(report.components.database.code).toBe("database_instance_mismatch");
   });
 });
+

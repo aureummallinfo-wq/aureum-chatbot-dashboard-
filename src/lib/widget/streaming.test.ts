@@ -65,3 +65,4 @@ describe("streamWidgetResponse", () => {
     expect(done).toHaveBeenCalledWith(answer);
   });
 });
+

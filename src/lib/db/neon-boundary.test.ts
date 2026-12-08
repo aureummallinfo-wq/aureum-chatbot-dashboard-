@@ -42,3 +42,4 @@ describe("boundary-verified SQL executor", () => {
     expect(query).toHaveBeenCalledOnce();
   });
 });
+

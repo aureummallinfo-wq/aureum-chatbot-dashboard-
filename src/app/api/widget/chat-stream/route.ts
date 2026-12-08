@@ -158,3 +158,4 @@ export async function POST(request: Request) {
     return errorJson(request, 503, "widget_unavailable", "Chat is temporarily unavailable.");
   }
 }
+

@@ -344,7 +344,7 @@
 }
 
 .conversationMeta > span:not(.activityBadge) { overflow: hidden; text-overflow: ellipsis; }
-.conversationMeta > span + span:not(.activityBadge)::before { margin-right: 0.5rem; color: #d0d5dd; content: "•"; }
+.conversationMeta > span + span:not(.activityBadge)::before { margin-right: 0.5rem; color: #d0d5dd; content: ""; }
 
 .activityBadge {
   display: inline-flex;
@@ -465,7 +465,7 @@
 }
 
 .threadContext > span { display: inline-flex; align-items: center; gap: 0.35rem; }
-.threadContext > span + span::before { margin-right: 0.35rem; color: #d0d5dd; content: "•"; }
+.threadContext > span + span::before { margin-right: 0.35rem; color: #d0d5dd; content: ""; }
 .threadContext i,
 .threadFooter i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 .aiMode { margin-left: auto; color: var(--ink-soft); font-weight: 550; }
@@ -635,3 +635,4 @@
 @media (prefers-reduced-motion: reduce) {
   .spinning, .skeletonRow > span, .skeletonRow > div > span, .messageSkeletons > span { animation: none; }
 }
+

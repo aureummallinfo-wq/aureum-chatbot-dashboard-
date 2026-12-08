@@ -108,3 +108,4 @@ export async function claimChannelMessage(input: {
   )) as Array<{ external_message_id: string }>;
   return rows.length > 0;
 }
+

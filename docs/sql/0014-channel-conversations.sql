@@ -54,3 +54,4 @@ SET schema_version = GREATEST(schema_version, 14), updated_at = now()
 WHERE singleton = TRUE;
 
 COMMIT;
+
